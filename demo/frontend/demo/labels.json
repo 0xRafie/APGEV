@@ -1,0 +1,80 @@
+{
+ "demo-1-regular-potong.png": {
+  "pbd5k": "15-53-41__NULL_1_2_duofuduo_sangdun-clear",
+  "difficulty": "regular",
+  "edit": "potong",
+  "label": [
+   22,
+   21
+  ],
+  "pred": [
+   22,
+   21
+  ]
+ },
+ "demo-1-regular-kontras.png": {
+  "pbd5k": "15-53-41__NULL_1_2_duofuduo_sangdun-clear",
+  "difficulty": "regular",
+  "edit": "kontras",
+  "label": [
+   22,
+   21
+  ],
+  "pred": [
+   25,
+   24
+  ]
+ },
+ "demo-2-difficult-potong.png": {
+  "pbd5k": "15-37-56__NULL_1_2_sangdun-pole_piece_fork_interference",
+  "difficulty": "difficult",
+  "edit": "potong",
+  "label": [
+   22,
+   21
+  ],
+  "pred": [
+   22,
+   21
+  ]
+ },
+ "demo-2-difficult-gelap-noise.png": {
+  "pbd5k": "15-37-56__NULL_1_2_sangdun-pole_piece_fork_interference",
+  "difficulty": "difficult",
+  "edit": "gelap-noise",
+  "label": [
+   22,
+   21
+  ],
+  "pred": [
+   26,
+   25
+  ]
+ },
+ "demo-3-tough-potong.png": {
+  "pbd5k": "22-06-22__NULL_1_2_sangdun-the_pole_piece_is_too_close_to_the_tray",
+  "difficulty": "tough",
+  "edit": "potong",
+  "label": [
+   21,
+   20
+  ],
+  "pred": [
+   22,
+   21
+  ]
+ },
+ "demo-3-tough-putar.png": {
+  "pbd5k": "22-06-22__NULL_1_2_sangdun-the_pole_piece_is_too_close_to_the_tray",
+  "difficulty": "tough",
+  "edit": "putar",
+  "label": [
+   21,
+   20
+  ],
+  "pred": [
+   21,
+   20
+  ]
+ }
+}

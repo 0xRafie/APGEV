@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="APGEV: count every plate in an X-ray image of an EV battery">APGEV: hitung setiap plate dari citra sinar-X baterai mobil listrik</title>
+<meta name="description" content="APGEV menandai ujung setiap anoda dan katoda pada citra sinar-X sel baterai, lalu menghitung jumlah dan overhang-nya." data-en-content="APGEV marks the tip of every anode and cathode in an X-ray image of a battery cell, then counts them and measures their overhang.">
+<meta name="theme-color" content="#000000">
+<script>document.documentElement.dataset.theme = localStorage.getItem("bs-theme") || "dark";</script>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<script src="/static/config.js"></script>
+<script src="/static/i18n.js"></script>
+<script>if (window.BS_API) fetch(window.BS_API.replace(/\/$/, '') + '/api/health').catch(() => {});   // wake the API early</script>
+<script type="importmap">{"imports":{"three":"/static/vendor/three.module.min.js"}}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='16' cy='12' r='2.4' fill='%23D9824A'/%3E%3Ccircle cx='16' cy='20' r='2.4' fill='%237FB6D6'/%3E%3C/svg%3E">
+<style>
+:root{
+  --black:#000; --white:#F5F5F5; --grey:#8E8E8E; --hair:rgba(255,255,255,.18);
+  --soft:#CFCFCF; --soft-2:#BDBDBD; --mdc:#4A4A4A; --line-strong:rgba(255,255,255,.7); --ghost:rgba(255,255,255,.6);
+  --anode:#D9824A; --cathode:#7FB6D6;
+  --display:"Geist","Helvetica Neue",Arial,sans-serif;
+  --text:"Geist","Helvetica Neue",Arial,sans-serif;
+}
+html[data-theme="light"]{
+  --black:#FFFFFF; --white:#171A20; --grey:#5C5E62; --hair:rgba(0,0,0,.14);
+  --soft:#393C41; --soft-2:#4B4E53; --mdc:#C3C5C9; --line-strong:rgba(0,0,0,.75); --ghost:rgba(0,0,0,.55);
+  --anode:#B8692E; --cathode:#3E7FA6;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--black)}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-stopped{overflow:hidden}
+body{margin:0;background:var(--black);color:var(--white);font:400 16px/1.6 var(--text);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--white);outline-offset:4px}
+.cap{font:600 11.5px/1.25 var(--display);letter-spacing:.07em;text-transform:uppercase}
+
+/* header */
+.top{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:22px 48px;background:linear-gradient(color-mix(in srgb,var(--black) 70%,transparent),transparent)}
+.mark{font:600 20px/1 var(--display);letter-spacing:-.03em}
+.top nav{display:flex;align-items:center;gap:34px}
+.top nav a{color:var(--white);opacity:.82}
+.top nav a:hover{opacity:1}
+.ghost{display:inline-flex;align-items:center;gap:14px;border:1px solid var(--ghost);padding:14px 22px;font:500 14px/1 var(--display);letter-spacing:-.01em;transition:background .2s,color .2s}
+.ghost svg{width:14px;height:10px}
+.ghost:hover{background:var(--white);color:var(--black)}
+.top .ghost{padding:10px 16px}
+
+/* hero */
+.hero{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;display:flex;align-items:center}
+.disc{position:absolute;top:52%;right:3vw;width:min(98vh,58vw);aspect-ratio:1;transform:translateY(-50%)}
+.disc img{position:absolute;inset:0;width:100%;height:100%;filter:brightness(.82) contrast(1.08)}
+.disc svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.disc::after{content:"";position:absolute;inset:-2%;background:radial-gradient(closest-side,transparent 78%,#000 100%);pointer-events:none}
+html[data-theme="light"] .disc{filter:drop-shadow(0 40px 60px rgba(0,0,0,.22))}
+html[data-theme="light"] .disc img,html[data-theme="light"] .final img{-webkit-mask-image:radial-gradient(closest-side,#000 90%,transparent 94%);mask-image:radial-gradient(closest-side,#000 90%,transparent 94%)}
+html[data-theme="light"] .disc img{filter:brightness(.96) contrast(1.1)}
+html[data-theme="light"] .disc::after{display:none}
+html[data-theme="light"] .final img{opacity:.18}
+html[data-theme="light"] .final::after{background:radial-gradient(ellipse at center,rgba(255,255,255,.1),#fff 72%)}
+html[data-theme="light"] .dot circle.core{stroke:#fff}
+.copy{position:relative;z-index:2;padding:0 48px;max-width:640px}
+.copy h1{font:600 clamp(44px,5.4vw,78px)/.98 var(--display);letter-spacing:-.035em;margin:0 0 24px}
+.copy p{font-size:15px;color:var(--soft);max-width:36ch;margin:0 0 34px}
+.readout{position:absolute;z-index:2;right:48px;bottom:40px;display:flex;gap:36px;text-align:right}
+.readout b{display:block;font:600 34px/1 var(--display);letter-spacing:-.035em}
+.readout span{display:block;margin-top:8px;color:var(--grey)}
+.readout .a b{color:var(--anode)} .readout .c b{color:var(--cathode)}
+.source{position:absolute;z-index:2;left:48px;bottom:40px;color:var(--grey);max-width:44ch;font-size:12px;margin:0}
+
+.dot{opacity:0}
+.dot.on{opacity:1;transition:opacity .35s ease-out}
+.dot circle.core{stroke:#000;stroke-width:1.2}
+.toggle{background:none;border:0;color:var(--white);opacity:.82;cursor:pointer;display:inline-flex;align-items:center;gap:9px;padding:6px 0}
+.toggle:hover{opacity:1}
+.toggle svg{width:14px;height:14px}
+.lang{display:inline-flex;align-items:center;gap:6px;color:var(--white)}
+.lang span{opacity:.35}
+.lang button{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;opacity:.5;cursor:pointer;padding:6px 0}
+.lang button:hover{opacity:.85}
+.lang button[aria-pressed="true"]{opacity:1}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.story{padding:0;height:1450vh;border-top:0}
+.story-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.story canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+.story-copy{position:absolute;left:48px;top:50%;transform:translateY(-50%);width:min(380px,32vw);z-index:2}
+.story-copy::before{content:"";position:absolute;inset:-60px -80px -60px -48px;background:radial-gradient(closest-side,var(--black) 30%,transparent);opacity:.72;z-index:-1;pointer-events:none}
+.captions{list-style:none;margin:18px 0 0;padding:0;position:relative;min-height:240px}
+.captions li{position:absolute;inset:0 auto auto 0;opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s;color:var(--soft);font-size:16px;line-height:1.6}
+.captions li.on{opacity:1;transform:none}
+.captions b{display:block;font:600 clamp(30px,3.2vw,46px)/1.02 var(--display);letter-spacing:-.035em;color:var(--white);margin-bottom:16px}
+.story-readout{position:absolute;right:48px;bottom:44px;display:flex;gap:30px;z-index:6}
+.story-readout[hidden]{display:none}
+.story-tag{position:absolute;left:0;top:0;z-index:6;pointer-events:none;color:var(--white);white-space:nowrap;font-size:10.5px;text-shadow:0 0 10px var(--black),0 0 3px var(--black)}
+.annot{position:absolute;inset:0;z-index:5;pointer-events:none}
+.annot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tag-g polyline{fill:none;stroke:var(--white);stroke-opacity:.75;stroke-width:1}
+.tag-g circle{fill:var(--white)} .tag-g.an circle{fill:var(--anode)} .tag-g.ca circle{fill:var(--cathode)}
+.story-tag.an::before,.story-tag.ca::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--anode)}
+.story-tag.ca::before{background:var(--cathode)}
+/* callouts: the step text pinned to the scene; the leader draws out, the title rises word by word, the body follows */
+.story.live .story-copy{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.xr-veil{position:absolute;inset:0;background:var(--black);opacity:0;pointer-events:none;z-index:2}
+.xr-photo{position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;overflow:hidden;opacity:0;pointer-events:none;z-index:4;box-shadow:0 0 0 1px color-mix(in srgb,var(--white) 45%,transparent),0 24px 90px rgba(0,0,0,.45)}
+.xr-photo canvas{display:block;width:100%;height:100%}
+/* Oryzo grid: caps title left, paragraph right, the object in the middle; each beat rises line by line */
+.beats{position:absolute;inset:0;z-index:5;pointer-events:none}
+.beat-l{position:absolute;left:48px;top:50%;width:min(360px,25vw);transform:translateY(-50%)}
+.beat-b{position:absolute;right:48px;top:50%;width:min(330px,23vw);margin:0;transform:translateY(-50%);font-size:17.5px;line-height:1.55;color:var(--white);opacity:0;transition:opacity .45s}
+.beat-n{color:var(--grey);margin-bottom:12px;opacity:0;transition:opacity .45s}
+.beat-t{font:700 clamp(28px,2.8vw,46px)/1 var(--display);letter-spacing:-.01em;text-transform:uppercase;color:var(--white)}
+.beat-t .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.beat-t .w>span{display:inline-block;transform:translateY(108%);transition:transform .9s cubic-bezier(.16,1,.3,1)}
+.beat.on .beat-t .w>span{transform:none;transition-delay:calc(var(--d,0s) + .22s)}
+.beat:not(.on) .beat-l,.beat:not(.on) .beat-b{opacity:0;transition:opacity .18s}
+.beat.on .beat-l{opacity:1;transition:opacity .2s .2s}
+.beat.on .beat-n{opacity:1;transition-delay:.05s}
+.beat.on .beat-b{opacity:1;transition:opacity .8s .5s}
+.beat-l .beat-b{position:static;transform:none;width:auto;margin-top:18px}   /* beats whose right side belongs to part labels */
+.beat-t,.beat-b,.beat-n{text-shadow:0 0 14px var(--black),0 0 2px var(--black)}
+.beat-l::before,.beat-b::before{content:"";position:absolute;inset:-110px -120px;background:radial-gradient(closest-side,color-mix(in srgb,var(--black) 38%,transparent),transparent);z-index:-1;opacity:0;transition:opacity .45s}
+.beat.on .beat-l::before,.beat.on .beat-b::before{opacity:1}
+/* big type moments: behind the canvas, words rise with the scroll */
+.big{position:absolute;left:0;right:0;top:13vh;z-index:3;text-align:center;pointer-events:none;font:600 clamp(72px,12.5vw,210px)/.9 var(--display);letter-spacing:-.055em;color:color-mix(in srgb,var(--white) 90%,transparent);white-space:nowrap}
+.big .w{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .02em .1em}
+.big .w>span{display:inline-block;transform:translateY(108%)}
+.big.bottom{top:auto;bottom:8vh}
+.big.end{top:50%;transform:translateY(-50%);z-index:3;display:flex;justify-content:space-between;padding:0 3.5vw;font-size:clamp(44px,5.6vw,96px);letter-spacing:-.045em}
+.big.end i{font-style:normal} .big.end .a{color:var(--anode)} .big.end .c{color:var(--cathode)}
+/* progress rail on the right edge and the scroll hint, as Oryzo */
+.story-rail{position:absolute;right:18px;top:50%;height:34vh;width:1px;transform:translateY(-50%);background:color-mix(in srgb,var(--white) 18%,transparent);z-index:6}
+.story-rail i{position:absolute;inset:0;background:var(--white);transform-origin:top;transform:scaleY(var(--p,0))}
+.story-hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);color:var(--grey);z-index:6}
+@media (prefers-reduced-motion:reduce){.beat-t .w>span,.beat-b,.beat-n{transition:none}}
+.story-readout b{font:600 30px/1 var(--display);margin-right:8px;letter-spacing:-.035em}
+.story-readout span:nth-child(1) b{color:var(--anode)} .story-readout span:nth-child(2) b{color:var(--cathode)}
+.story-readout span{display:flex;align-items:baseline;color:var(--grey)}
+.story-readout i{font-style:normal}
+.nw{white-space:nowrap}
+.story-fallback{position:absolute;inset:0;display:grid;place-items:center;padding:90px 48px 40px 460px}
+.story-fallback iframe{width:100%;height:100%;border:0}
+.story.static{height:auto}
+.story.static .story-pin{position:relative;height:auto;min-height:100vh}
+.story.static .captions li{position:static;opacity:1;transform:none;margin-bottom:28px}
+.cell-fig{max-width:1320px;margin:56px auto 0}
+.cell-fig iframe{display:block;width:100%;height:640px;border:0;background:transparent}
+.cell-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;align-items:end;max-width:1320px;margin:0 auto}
+.cell-head .lede{margin:0}
+
+/* sections */
+section{position:relative;padding:140px 48px;border-top:1px solid var(--hair)}
+.split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:72px;align-items:center;max-width:1320px;margin:0 auto}
+h2{font:600 clamp(38px,4.4vw,64px)/1 var(--display);letter-spacing:-.035em;margin:16px 0 26px}
+.lede{color:var(--soft);max-width:44ch;margin:0 0 28px;font-size:16px}
+.label{color:var(--grey)}
+
+.zoom{position:relative;background:#000;aspect-ratio:142/276;height:78vh;max-width:100%;margin-inline:auto}
+.zoom canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;filter:brightness(.72) contrast(1.15)}
+.zoom svg{position:absolute;inset:0;width:100%;height:100%}
+.zoom line.oh{stroke:var(--white);stroke-width:.6;opacity:0}
+.zoom.on line.oh{opacity:.8;transition:opacity .6s ease-out .4s}
+.fact{display:flex;gap:46px;margin-top:10px}
+.fact b{display:block;font:600 46px/1 var(--display)}
+.fact span{display:block;margin-top:10px;color:var(--grey)}
+
+section.stats,section.steps{padding-left:max(48px,calc((100% - 1320px) / 2));padding-right:max(48px,calc((100% - 1320px) / 2))}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin:56px 0 80px}
+.nums b{display:block;font:600 clamp(64px,8vw,120px)/.9 var(--display);letter-spacing:-.035em}
+.nums span{display:block;margin-top:16px;color:var(--grey);max-width:28ch;line-height:1.5}
+.groups{display:grid;border-top:1px solid var(--hair)}
+/* benchmark: the table style of Anthropic's model launch posts. Rows = the eight official PBD5K metrics (plain name,
+   metric code below), columns = models, APGEV's column outlined and tinted, the better value bold, a cell MDCNeXt wins
+   tinted grey. Every cell holds the four image categories side by side, so all 32 values of Tabel 4.5 show at once. */
+.bench{margin:8px 0 0;padding:34px 36px 30px;border:1px solid var(--hair);border-radius:14px;background:color-mix(in srgb,var(--white) 3%,transparent)}
+.bench-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 40px;margin-bottom:30px}
+.bench-title{font:600 clamp(22px,2vw,30px)/1.1 var(--display);letter-spacing:-.03em;color:var(--white)}
+.bench-sub{margin-top:6px;color:var(--grey);font-size:15px}
+.bt{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.bt th,.bt td{padding:16px 18px;border-bottom:1px solid var(--hair);text-align:center;vertical-align:middle}
+.bt thead th{font:600 clamp(17px,1.4vw,21px)/1.15 var(--display);letter-spacing:-.02em;color:var(--white);padding-top:20px;padding-bottom:16px}
+.bt thead th small{display:block;margin-top:5px;font:400 12.5px/1.2 var(--text);letter-spacing:0;color:var(--grey)}
+.bt th[scope="row"]{text-align:left;font:500 16px/1.3 var(--display);color:var(--white);width:34%}
+.bt th[scope="row"] small{display:block;margin-top:3px;font:400 13px/1.3 var(--text);color:var(--grey)}
+.bt td{font:500 clamp(14px,1.15vw,18px)/1 var(--display);letter-spacing:-.02em;color:var(--grey);width:33%;padding-left:10px;padding-right:10px}   /* losing values recede; the winner is ink + bold */
+.bt td b{font-weight:700;color:var(--white)}
+.q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 4px}
+.q span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px 2px;border-radius:6px}
+.q i{display:none;white-space:nowrap;font:400 11.5px/1 var(--text);font-style:normal;letter-spacing:0;color:var(--grey)}
+.q span.win{background:color-mix(in srgb,var(--white) 7%,transparent)}
+.bt tr.cats th{padding:10px 18px 12px;font:500 12px/1 var(--text);letter-spacing:0;color:var(--grey)}
+.bt tr.cats .q span{padding:0 2px}
+.bt tr.grp th{padding:22px 18px 8px;border-bottom:0;text-align:left;font:600 11.5px/1.25 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--grey)}
+.bt tr.grp td{border-bottom:0}
+.bt .us{background:color-mix(in srgb,var(--white) 5%,transparent);border-left:1.5px solid var(--white);border-right:1.5px solid var(--white)}
+.bt thead tr:first-child .us{border-top:1.5px solid var(--white);border-radius:12px 12px 0 0}
+.bt tbody tr:last-child .us{border-bottom:1.5px solid var(--white);border-radius:0 0 12px 12px}
+.bt tbody tr:last-child td,.bt tbody tr:last-child th{border-bottom-color:transparent}
+.bt tbody tr:last-child .us{border-bottom-color:var(--white)}
+.bt-sum{margin:20px 0 0;color:var(--soft);font-size:15px}
+.bench figcaption{margin-top:14px;color:var(--grey);font-size:13.5px;line-height:1.6}
+.bench figcaption p{margin:0 0 4px}
+
+
+.steps ol{list-style:none;margin:56px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px}
+.steps li{border-top:1px solid var(--line-strong);padding-top:26px}
+.steps .n{color:var(--grey)}
+.steps h3{font:600 26px/1.1 var(--display);letter-spacing:-.035em;margin:18px 0 12px}
+.steps p{margin:0;color:var(--soft-2);max-width:34ch}
+/* step illustrations: the hero's PBD5K test image and its real predictions (media/cell-a.json), drawn in SVG */
+.sfig{position:relative;aspect-ratio:4/3;margin:0 0 24px;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--hair)}
+.sfig svg{display:block;width:100%;height:100%}
+.sfig .sd{opacity:0;transition:opacity .3s ease-out}
+.steps.on .sfig .sd{opacity:1}
+.sfig .oh{stroke:#F5F5F5;stroke-width:1.2;opacity:0;transition:opacity .5s .9s}
+.steps.on .sfig .oh{opacity:.85}
+.chips{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 12.5px/1 var(--display);padding:7px 10px;border-radius:999px;background:rgba(0,0,0,.7);color:#F5F5F5;border:1px solid rgba(255,255,255,.2)}
+.chip.a{color:#E59A62} .chip.c{color:#9CCBE3}
+.up{position:absolute;inset:auto 0 14px;display:flex;flex-direction:column;align-items:center;gap:8px;color:#F5F5F5;font:600 12.5px/1 var(--display);letter-spacing:.06em}
+.up i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.45)}
+.up svg{width:16px;height:16px}
+
+/* data: PBD5K at a glance, one example per difficulty */
+section.data,section.tut{padding-left:max(48px,calc((100% - 1320px) / 2));padding-right:max(48px,calc((100% - 1320px) / 2))}
+.data .lede{max-width:60ch}
+.dnums{display:flex;gap:64px;margin:40px 0 56px}
+.dnums b{display:block;font:600 clamp(40px,4.4vw,64px)/1 var(--display);letter-spacing:-.035em}
+.dnums span{display:block;margin-top:10px;color:var(--grey)}
+.dcats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px}
+.dcats li{border-top:1px solid var(--line-strong);padding-top:26px}
+.dcats img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:1px solid var(--hair);background:#000;margin-bottom:22px}
+.dcats h3{font:600 26px/1.1 var(--display);letter-spacing:-.035em;margin:0 0 6px}
+.dcats .n{color:var(--grey);margin:0 0 12px}
+.dcats p{margin:0;color:var(--soft-2);max-width:34ch}
+.dsrc{margin:40px 0 0;color:var(--grey);font-size:14px}
+.dsrc a,.tut-note a{color:inherit}
+/* tutorial video, chapters jump to their step */
+.tut-wrap{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:48px;margin-top:56px;align-items:start}
+.tut video{display:block;width:100%;aspect-ratio:16/10;background:#000;border-radius:10px;border:1px solid var(--hair)}
+.tut ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line-strong)}
+.tut li button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:52px 1fr;gap:10px;width:100%;padding:14px 0;border-bottom:1px solid var(--hair);color:var(--soft-2);font-size:15px;line-height:1.4}
+.tut li button:hover,.tut li button[aria-current="true"]{color:var(--white)}
+.tut li button:focus-visible{outline:2px solid var(--white);outline-offset:2px}
+.tut li time{color:var(--grey);font-variant-numeric:tabular-nums}
+.tut-note{margin:18px 0 0;color:var(--grey);font-size:13.5px;line-height:1.6}
+
+.final{min-height:92vh;display:grid;place-items:center;text-align:center;overflow:hidden}
+.final img{position:absolute;left:50%;top:50%;width:min(110vh,90vw);transform:translate(-50%,-50%);opacity:.26;filter:brightness(.8)}
+.final::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.2),#000 72%)}
+.final > div{position:relative;z-index:2}
+.final h2{margin:0 0 22px}
+.final p{color:var(--soft);margin:0 auto 36px;max-width:46ch}
+
+footer{border-top:1px solid var(--hair);padding:40px 48px 52px;display:grid;grid-template-columns:1.1fr 1fr 1.4fr;gap:28px 48px;color:var(--grey);font-size:14px;line-height:1.6}
+footer p{margin:0}
+footer b{display:block;color:var(--white);font-weight:600;margin-bottom:6px}
+footer a{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--hair)}
+
+@media (max-width:900px){
+  .top{padding:20px 22px}
+  .top nav a{display:none}
+  .mark{font-size:18px}
+  .hero{flex-direction:column;align-items:stretch;justify-content:flex-end;padding:0 0 64px}
+  .disc{position:relative;top:auto;right:auto;transform:none;width:118vw;margin:70px 0 8px -9vw}
+  .copy{padding:0 22px}
+  .readout{position:static;order:2;margin:40px 22px 0;gap:26px;justify-content:flex-start;text-align:left}
+  .source{position:static;order:3;margin:22px 22px 0;max-width:34ch}
+  section,section.stats,section.steps{padding:96px 22px}
+  .split,.cell-head{grid-template-columns:1fr;gap:28px}
+  .cell-fig iframe{height:420px}
+  .story-copy{left:22px;right:22px;top:auto;bottom:84px;transform:none;width:auto}
+  .captions{min-height:200px}
+  .captions b{font-size:28px}
+  .beat-l{left:22px;right:22px;width:auto;top:auto;bottom:178px;transform:none} .beat-t{font-size:24px}
+  .beat-b{left:22px;right:22px;width:auto;top:auto;bottom:84px;transform:none;font-size:14.5px}
+  .big.end{flex-direction:column;align-items:center;top:auto;bottom:26vh;transform:none;font-size:44px} .story-rail{right:8px}
+  .story-readout{left:22px;right:auto;bottom:30px;gap:20px}
+  .story-fallback{padding:70px 12px 300px}
+  .toggle span{display:none}
+  .zoom{height:auto;width:min(100%,360px)}
+  .nums{grid-template-columns:1fr;gap:42px}
+  .bench{padding:22px 10px 20px} .bench-head{padding:0 8px}
+  .bt th,.bt td{padding:13px 6px} .bt th[scope="row"]{font-size:14px;width:34%} .bt td{font-size:14px;width:33%}
+  .bt tr.cats{display:none} .q{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px} .q i{display:block;font-size:10.5px}
+  .steps ol{grid-template-columns:1fr;gap:36px}
+  section.data,section.tut{padding:96px 22px}
+  .dnums{gap:28px;flex-wrap:wrap} .dcats{grid-template-columns:1fr;gap:36px} .dcats img{aspect-ratio:4/3}
+  .tut-wrap{grid-template-columns:1fr;gap:28px}
+  footer{padding:28px 22px 40px;grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){ .sfig .sd,.sfig .oh{transition:none} .dot{opacity:1} .dot.on{transition:none} .zoom line.oh{opacity:.8} html{scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="/" aria-label="APGEV, halaman depan" data-en-aria-label="APGEV, home">APGEV</a>
+  <nav aria-label="Utama" data-en-aria-label="Main" class="cap">
+    <a href="#sel" data-en="Battery">Baterai</a>
+    <a href="#overhang">Overhang</a>
+    <a href="#data">Data</a>
+    <a href="#hasil" data-en="Test results">Hasil uji</a>
+    <a href="#cara-kerja" data-en="How it works">Cara kerja</a>
+    <a href="#tutorial">Tutorial</a>
+    <button class="toggle cap" id="theme-toggle" type="button" aria-pressed="false"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 1a6 6 0 0 1 0 12z" fill="currentColor"/></svg><span>Terang</span></button>
+    <div class="lang cap" role="group" aria-label="Bahasa" data-en-aria-label="Language"><button type="button" data-lang="id" aria-pressed="true">ID</button><span aria-hidden="true">/</span><button type="button" data-lang="en" aria-pressed="false">EN</button></div>
+    <a class="ghost" href="/app" data-en="Try detection">Coba deteksi</a>
+  </nav>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="disc" aria-hidden="true">
+      <img src="/static/media/cell-a.jpg" alt="" width="1000" height="1000">
+      <svg viewBox="0 0 1000 1000" id="hero-dots"></svg>
+    </div>
+    <div class="copy">
+      <h1 data-en="Every plate counted, without opening the cell">Setiap plate terhitung, tanpa membuka sel</h1>
+      <p data-en="APGEV finds the tip of every anode and cathode in an <span class=&quot;nw&quot;>X-ray</span>, then counts them and measures overhang in seconds.">APGEV menemukan ujung setiap anoda dan katoda pada citra <span class="nw">sinar-X</span>, lalu menghitung jumlah dan overhang-nya dalam hitungan detik.</p>
+      <a class="ghost" href="/app"><span data-en="Try detection">Coba deteksi</span> <svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
+    </div>
+    <p class="source" data-en="PBD5K test image. Orange dots are anodes, blue dots are cathodes.">Citra uji PBD5K. Titik oranye anoda, titik biru katoda.</p>
+    <div class="readout cap" aria-live="polite">
+      <div class="a"><b id="n-anode">0</b><span data-en="Anodes">Anoda</span></div>
+      <div class="c"><b id="n-cathode">0</b><span data-en="Cathodes">Katoda</span></div>
+      <div><b id="n-time">0,00</b><span data-en="Seconds">Detik</span></div>
+    </div>
+  </div>
+
+  <section id="sel" class="story" aria-labelledby="sel-h">
+    <div class="story-pin">
+      <canvas id="story-canvas" aria-hidden="true"></canvas>
+      <div class="story-copy">
+        <div class="cap label" data-en="Where the plates are">Di mana plate itu berada</div>
+        <h2 id="sel-h" class="sr-only" data-en="The risk hides inside the cell">Risikonya tersembunyi di dalam sel</h2>
+        <ol class="captions">
+          <li data-en="<b>Battery pack under the car</b>"><b>Battery pack di bagian bawah mobil</b></li>
+          <li data-en="<b>Seen through with X-rays</b>"><b>Tembus pandang dengan sinar-X</b></li>
+          <li data-en="<b>Dozens to hundreds of cells</b>One battery pack holds dozens to hundreds of cells. They are packed tightly into modules and joined by copper busbars."><b>Terdapat puluhan sampai ratusan sel</b>Di dalam satu battery pack terdapat puluhan sampai ratusan sel. Sel-sel itu disusun rapat dalam modul dan dihubungkan dengan busbar tembaga.</li>
+          <li data-en="<b>One battery cell opened</b>Inside the aluminium casing is a stack of anode and cathode sheets, separated by a thin separator. Each sheet connects to a terminal through a tab."><b>Satu battery cell dibuka</b>Di dalam casing aluminium terdapat tumpukan lembar anoda dan katoda yang dipisahkan separator tipis. Setiap lembar tersambung ke terminal melalui tab.</li>
+          <li data-left data-en="<b>22 anodes and 21 cathodes</b>Anodes and cathodes alternate, so a normal cell has one more anode than cathodes."><b>22 anoda dan 21 katoda</b>Anoda dan katoda tersusun berselang-seling, sehingga pada sel normal anoda satu lebih banyak dari katoda.</li>
+          <li data-en="<b>Anodes are slightly longer</b>The difference in length at the tip is called overhang."><b>Anoda sedikit lebih panjang</b>Selisih panjang di ujungnya disebut overhang.</li>
+          <li data-en="<b>Checked without taking it apart</b>Each cell moves along a conveyor and stops between the X-ray tube and the detector, so its inside is checked without taking it apart."><b>Diperiksa tanpa dibongkar</b>Setiap sel lewat di konveyor dan berhenti di antara tabung sinar-X dan detektor, sehingga isinya diperiksa tanpa dibongkar.</li>
+          <li data-en="<b>The inside of the cell shows</b>X-rays pass through the aluminium casing. Orange marks anodes, blue marks cathodes."><b>Isi sel terlihat</b>Sinar-X menembus casing aluminium. Oranye menandai anoda, biru menandai katoda.</li>
+          <li data-en="<b>Only the tips are imaged</b>The detector images the end of the stack, where the anode tips reach past the cathode tips. This is where overhang is measured."><b>Yang dipotret hanya ujungnya</b>Detektor memotret ujung tumpukan, tempat ujung anoda melewati ujung katoda. Di bagian inilah overhang diukur.</li>
+          <li data-en="<b>22 anodes, 21 cathodes, all correct</b>This is a real test image from the PBD5K dataset. APGEV finds 22 anodes and 21 cathodes, the same as the label."><b>22 anoda, 21 katoda, semuanya tepat</b>Ini citra uji asli dari dataset PBD5K. APGEV menemukan 22 anoda dan 21 katoda, sama dengan label.</li>
+        </ol>
+      </div>
+      <div class="story-readout cap" id="story-readout" hidden><span><b data-a>0</b> <i data-en="Anodes">Anoda</i></span><span><b data-c>0</b> <i data-en="Cathodes">Katoda</i></span><span data-s>Memindai</span></div>
+      <div class="story-fallback" id="story-fallback" hidden></div>
+    </div>
+  </section>
+
+  <section id="overhang" aria-labelledby="oh-h">
+    <div class="split">
+      <div class="zoom" id="zoom" role="img" aria-label="Pembesaran ujung tumpukan elektroda pada citra yang sama, dengan ujung anoda, ujung katoda, dan garis overhang." data-en-aria-label="Close-up of the electrode stack tips in the same image, with the anode tips, the cathode tips and the overhang lines.">
+        <canvas id="zoom-canvas" width="142" height="276"></canvas>
+        <svg viewBox="0 0 142 276" id="zoom-svg" preserveAspectRatio="none"></svg>
+      </div>
+      <div>
+        <div class="cap label" data-en="Why the plate tips matter">Mengapa ujung plate penting</div>
+        <h2 id="oh-h" data-en="A gap this small can cause a short circuit">Selisih sekecil ini bisa memicu korsleting</h2>
+        <p class="lede" data-en="Overhang is measured for each cathode as the horizontal distance to the tips of the two anodes on either side of it. When it is too small, lithium can deposit on the electrode edge.">Overhang diukur untuk setiap katoda sebagai jarak mendatar ke ujung dua anoda yang mengapitnya. Bila terlalu kecil, litium dapat mengendap di tepi elektroda.</p>
+        <div class="fact">
+          <div><b id="oh-n">21</b><span class="cap" data-en="Cathodes measured">Katoda diukur</span></div>
+          <div><b id="oh-mean">0</b><span class="cap" data-en="Mean overhang, pixels">Rata-rata overhang, piksel</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="data" class="data" aria-labelledby="data-h">
+    <div class="cap label" data-en="The data">Data</div>
+    <h2 id="data-h" data-en="5,000 X-ray images of electric car batteries">5.000 citra sinar-X baterai mobil listrik</h2>
+    <p class="lede" data-en="APGEV learns from PBD5K, a public dataset by Zhao et al. (2026). It covers nine battery types, and experts checked every anode and cathode tip in its labels.">APGEV belajar dari PBD5K, dataset publik dari Zhao dkk. (2026). Isinya sembilan tipe baterai, dan setiap ujung anoda dan katoda pada labelnya sudah diperiksa ahli.</p>
+    <div class="dnums">
+      <div><b data-en="3,000">3.000</b><span class="cap" data-en="Training images">Citra latih</span></div>
+      <div><b data-en="2,000">2.000</b><span class="cap" data-en="Test images">Citra uji</span></div>
+      <div><b>9</b><span class="cap" data-en="Battery types">Tipe baterai</span></div>
+    </div>
+    <ol class="dcats">
+      <li><img src="/static/media/data-regular.jpg" alt="Contoh citra regular: plate jelas" data-en-alt="Regular example: clear plates" loading="lazy" width="480" height="640"><h3>Regular</h3><p class="n cap" data-en="515 test images">515 citra uji</p><p data-en="Clear plates. The interference is mild, such as forked tips or separator shadows.">Plate jelas. Gangguannya ringan, misalnya ujung bercabang atau bayangan separator.</p></li>
+      <li><img src="/static/media/data-difficult.jpg" alt="Contoh citra difficult: overhang besar dan susunan rapat" data-en-alt="Difficult example: large overhang and tight stacking" loading="lazy" width="480" height="640"><h3>Difficult</h3><p class="n cap" data-en="708 test images">708 citra uji</p><p data-en="Large overhang, uneven lighting and tightly stacked plates.">Overhang besar, cahaya tidak rata, dan plate yang tersusun rapat.</p></li>
+      <li><img src="/static/media/data-tough.jpg" alt="Contoh citra tough: lebih dari 70 plate" data-en-alt="Tough example: more than 70 plates" loading="lazy" width="480" height="640"><h3>Tough</h3><p class="n cap" data-en="777 test images">777 citra uji</p><p data-en="High resolution, more than 70 plates and wavy edges.">Resolusi tinggi, lebih dari 70 plate, dan tepi yang bergelombang.</p></li>
+    </ol>
+    <p class="dsrc" data-en="Dataset and official evaluator: <a href=&quot;https://github.com/NTU-AI4X/X-ray-PBD&quot;>github.com/NTU-AI4X/X-ray-PBD</a>">Dataset dan evaluator resmi: <a href="https://github.com/NTU-AI4X/X-ray-PBD">github.com/NTU-AI4X/X-ray-PBD</a></p>
+  </section>
+
+  <section id="hasil" class="stats" aria-labelledby="hasil-h">
+    <div class="cap label" data-en="PBD5K test set">Set uji PBD5K</div>
+    <h2 id="hasil-h" data-en="Results on 2,000 test images">Hasil pada 2.000 citra uji</h2>
+    <div class="nums">
+      <div><b data-en="86.0%">86,0%</b><span class="cap" data-en="Images with the exact anode and cathode count. MDCNeXt 77.1%">Citra dengan jumlah anoda dan katoda tepat. MDCNeXt 77,1%</span></div>
+      <div><b>16/32</b><span class="cap" data-en="Scores better than MDCNeXt, out of 8 metrics on 4 image groups">Nilai yang unggul atas MDCNeXt, dari 8 metrik pada 4 kelompok citra</span></div>
+      <div><b data-en="+20.5">+20,5</b><span class="cap" data-en="Points of count accuracy on the hardest images">Poin ketepatan jumlah pada citra tersulit</span></div>
+    </div>
+    <figure class="bench" id="bench">
+      <div class="bench-head">
+        <div><div class="bench-title" data-en="All eight benchmark metrics">Kedelapan metrik benchmark</div><div class="bench-sub" data-en="PBD5K test set, 2,000 images, scored once. Each cell: regular, difficult, tough, average.">Set uji PBD5K, 2.000 citra, dinilai satu kali. Setiap sel: regular, difficult, tough, rata-rata.</div></div>
+      </div>
+      <table class="bt" id="bt">
+        <caption class="sr-only" id="bt-cap"></caption>
+        <thead><tr><td aria-hidden="true" style="border-bottom-color:var(--hair)"></td><th scope="col" class="us">APGEV<small data-en="This work">Penelitian ini</small></th><th scope="col">MDCNeXt<small data-en="Zhao et al., 2026">Zhao dkk., 2026</small></th></tr><tr class="cats" id="bt-cats"></tr></thead>
+        <tbody id="bt-body"></tbody>
+      </table>
+      <p class="bt-sum" id="bt-sum"></p>
+      <figcaption>
+        <p data-en="Bold marks the better value. ↑ higher is better, ↓ lower is better. AL-MAE, CL-MAE and OH-MAE are in units of 10<sup>−6</sup>. Average = per-image average over all 2,000 test images.">Angka tebal menandai nilai yang lebih baik. ↑ makin tinggi makin baik, ↓ makin rendah makin baik. AL-MAE, CL-MAE, dan OH-MAE ditulis dalam satuan 10<sup>−6</sup>. Rata-rata dihitung per citra pada seluruh 2.000 citra uji.</p>
+        <p data-en="MDCNeXt values were recomputed with the official PBD5K evaluator from the prediction files its authors released, not copied from the paper. MDCNeXt crops the cell with its own crop model; APGEV uses the box from the PBD5K crop mask.">Nilai MDCNeXt dihitung ulang dengan evaluator resmi PBD5K dari berkas prediksi yang dirilis penulisnya, bukan disalin dari makalah. MDCNeXt memotong sel dengan model <i>crop</i> miliknya, sedangkan APGEV memakai kotak dari <i>crop mask</i> PBD5K.</p>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="cara-kerja" class="steps" aria-labelledby="cara-h">
+    <div class="cap label" data-en="How it works">Cara kerja</div>
+    <h2 id="cara-h" data-en="One image, three steps">Satu citra, tiga langkah</h2>
+    <ol>
+      <li><div class="sfig" id="sfig-1" role="img" aria-label="Citra sinar-X PBD5K di dalam bingkai unggah" data-en-aria-label="A PBD5K X-ray image in an upload frame"><svg viewBox="-166 -10 1333 1020" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="/static/media/cell-a.jpg" width="1000" height="1000"/><rect x="40" y="40" width="920" height="920" rx="26" fill="none" stroke="rgba(255,255,255,.6)" stroke-width="5" stroke-dasharray="26 20"/></svg><div class="up"><i><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></i>PNG · JPEG</div></div><div class="cap n">01</div><h3 data-en="Upload the image">Unggah citranya</h3><p data-en="An X-ray image of one battery cell, from the PBD5K dataset or your own.">Citra sinar-X satu battery cell, dari dataset PBD5K atau milik sendiri.</p></li>
+      <li><div class="sfig" id="sfig-2" role="img" aria-label="Ujung anoda dan katoda yang ditandai APGEV pada citra yang sama" data-en-aria-label="Anode and cathode tips marked by APGEV on the same image"></div><div class="cap n">02</div><h3 data-en="APGEV marks every tip">APGEV menandai setiap ujung</h3><p data-en="APGEV gives the coordinates of every anode and cathode tip.">APGEV memberi koordinat ujung setiap anoda dan katoda.</p></li>
+      <li><div class="sfig" id="sfig-3" role="img" aria-label="Garis overhang antara ujung katoda dan dua anoda di sekitarnya, 22 anoda dan 21 katoda" data-en-aria-label="Overhang lines between each cathode tip and its two anodes, 22 anodes and 21 cathodes"><div class="chips"><span class="chip a" data-en="22 anodes">22 anoda</span><span class="chip c" data-en="21 cathodes">21 katoda</span><span class="chip">22 = 21 + 1 ✓</span></div></div><div class="cap n">03</div><h3 data-en="Get the count and overhang">Jumlah dan overhang keluar</h3><p data-en="There must be one more anode than cathodes. If so, the overhang is computed.">Anoda harus satu lebih banyak dari katoda. Jika cocok, overhang dihitung.</p></li>
+    </ol>
+  </section>
+
+  <section id="tutorial" class="tut" aria-labelledby="tut-h">
+    <div class="cap label">Tutorial</div>
+    <h2 id="tut-h" data-en="From image to result in under a minute">Dari citra sampai hasil, kurang dari semenit</h2>
+    <div class="tut-wrap">
+      <video id="tut-v" controls muted playsinline preload="metadata" poster="/static/media/tutorial-id.jpg" aria-label="Video tutorial cara memakai halaman deteksi APGEV" data-en-aria-label="Tutorial video on using the APGEV detection page"><source id="tut-src" src="/static/media/tutorial-id.mp4" type="video/mp4"></video>
+      <div><ol id="tut-ch"></ol><p class="tut-note" data-en="Recorded on this site. Detection waits are shortened.">Direkam langsung di situs ini. Waktu tunggu deteksi dipersingkat.</p></div>
+    </div>
+  </section>
+
+  <section class="final" aria-labelledby="final-h">
+    <img src="/static/media/cell-b.jpg" alt="" aria-hidden="true">
+    <div>
+      <h2 id="final-h" data-en="See inside your battery">Lihat isi baterai Anda</h2>
+      <p data-en="Upload an X-ray of your battery.">Unggah citra sinar-X baterai Anda.</p>
+      <a class="ghost" href="/app"><span data-en="Try it now">Coba sekarang</span> <svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p data-en="<b>APGEV</b>Undergraduate thesis prototype<br>Data Science, ITS, 2026"><b>APGEV</b>Prototipe Tugas Akhir<br>S1 Sains Data ITS, 2026</p>
+  <p data-en="<b>Made by</b>Danish Rafie Ekaputra<br>Supervisor: Novri Suhermi, S.Si., M.Sc."><b>Dibuat oleh</b>Danish Rafie Ekaputra<br>Pembimbing: Novri Suhermi, S.Si., M.Sc.</p>
+  <p data-en="<b>Sources</b>Images and labels: PBD5K dataset (Zhao et al., 2026).<br>3D car: Ameer Studio on <a href=&quot;https://sketchfab.com/3d-models/5ef9b845aaf44203b6d04e2c677e444f&quot;>Sketchfab</a>, <a href=&quot;https://creativecommons.org/licenses/by/4.0/&quot;>CC BY 4.0</a>, badges removed. The car is an illustration only."><b>Sumber</b>Citra dan label: dataset PBD5K (Zhao dkk., 2026).<br>Mobil 3D: Ameer Studio di <a href="https://sketchfab.com/3d-models/5ef9b845aaf44203b6d04e2c677e444f">Sketchfab</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, lencana dihapus. Mobil hanya ilustrasi.</p>
+</footer>
+
+<script>
+// Benchmark table. Values = Tabel 4.5 of the thesis (4 decimals), from code/evidence/test-final3k-20261117.json
+// (APGEV, final model trained on 3,000 images) and the official evaluator run on MDCNeXt's released predictions.
+(() => {
+  const M = ['PN-ACC', 'AN-ACC', 'CN-ACC', 'AN-MAE', 'CN-MAE', 'AL-MAE', 'CL-MAE', 'OH-MAE'];
+  const ORDER = ['AN-MAE', 'CN-MAE', 'AN-ACC', 'CN-ACC', 'PN-ACC', 'AL-MAE', 'CL-MAE', 'OH-MAE'];      // column order of Tabel 4.5
+  const row = (v) => Object.fromEntries(ORDER.map((m, i) => [m, v[i]]));
+  const DATA = {
+    apgev: {
+      regular: row([.0194, .0252, .9825, .9767, .9748, .9465, .9266, 1.0453]),
+      difficult: row([.1709, .1285, .9393, .9534, .9322, 1.3403, 1.2556, 1.3359]),
+      tough: row([.3127, .2870, .7838, .7786, .7181, 1.9935, 1.5552, 1.4502]),
+      average: row([.1870, .1635, .8900, .8915, .8600, 1.4518, 1.2644, 1.2882]),
+    },
+    mdcnext: {
+      regular: row([.0097, .0155, .9903, .9864, .9767, 1.1580, 1.1154, .9492]),
+      difficult: row([.1808, .1186, .9294, .9590, .9025, 1.2468, 1.3547, 1.1174]),
+      tough: row([.6023, 1.0772, .6525, .7130, .5135, 1.1208, 1.2843, 1.1502]),
+      average: row([.3005, .4645, .8375, .8705, .7705, 1.1816, 1.2625, 1.0694]),
+    },
+  };
+  const NAME = {
+    'PN-ACC': ['Jumlah anoda dan katoda tepat', 'Exact anode and cathode count'],
+    'AN-ACC': ['Jumlah anoda tepat', 'Exact anode count'],
+    'CN-ACC': ['Jumlah katoda tepat', 'Exact cathode count'],
+    'AN-MAE': ['Selisih jumlah anoda', 'Anode count error'],
+    'CN-MAE': ['Selisih jumlah katoda', 'Cathode count error'],
+    'AL-MAE': ['Error posisi ujung anoda', 'Anode tip position error'],
+    'CL-MAE': ['Error posisi ujung katoda', 'Cathode tip position error'],
+    'OH-MAE': ['Error overhang', 'Overhang error'],
+  };
+  const CAT = { average: ['rata-rata', 'average'], regular: ['regular', 'regular'], difficult: ['difficult', 'difficult'], tough: ['tough', 'tough'] };
+  const T = (id, en) => window.I18N && I18N.lang === 'en' ? en : id;
+  const dec = (s) => T(s.replace('.', ','), s);
+  const acc = (m) => m.endsWith('ACC'), pos = (m) => /^(AL|CL|OH)/.test(m);
+  const fmt = (m, v) => acc(m) ? dec((Math.round(v * 1000 + 1e-6) / 10).toFixed(1)) + '%' : dec(v.toFixed(4));
+  const CATS = ['regular', 'difficult', 'tough', 'average'];      // order of Tabel 4.5
+  const label = (c) => T(...CAT[c]).replace(/^./, (x) => x.toUpperCase());
+  function paint() {
+    const won = Object.fromEntries(CATS.map((c) => [c, 0]));
+    let html = '';
+    const group = (id, en) => `<tr class="grp"><th scope="rowgroup">${T(id, en)}</th><td class="us"></td><td></td></tr>`;
+    M.forEach((m, i) => {
+      if (i === 0) html += group('Jumlah plate', 'Plate count');
+      if (i === 5) html += group('Posisi ujung plate', 'Plate tip position');
+      const cells = { apgev: '', mdcnext: '' };
+      for (const c of CATS) {
+        const a = DATA.apgev[c][m], b = DATA.mdcnext[c][m];
+        const aw = acc(m) ? a > b : a < b, bw = acc(m) ? b > a : b < a;
+        won[c] += aw;
+        const one = (v, w, tint) => `<span class="${tint && w ? 'win' : ''}"><i>${label(c)}</i>${w ? `<b>${fmt(m, v)}</b>` : fmt(m, v)}</span>`;
+        cells.apgev += one(a, aw, false); cells.mdcnext += one(b, bw, true);
+      }
+      html += `<tr><th scope="row">${T(...NAME[m])}<small>${m} ${acc(m) ? '↑' : '↓'}${pos(m) ? ' · ×10<sup>−6</sup>' : ''}</small></th>`
+        + `<td class="us"><div class="q">${cells.apgev}</div></td><td><div class="q">${cells.mdcnext}</div></td></tr>`;
+    });
+    document.getElementById('bt-body').innerHTML = html;
+    const heads = `<div class="q">${CATS.map((c) => `<span>${label(c)}</span>`).join('')}</div>`;
+    document.getElementById('bt-cats').innerHTML = `<th aria-hidden="true"></th><th class="us">${heads}</th><th>${heads}</th>`;
+    const total = CATS.reduce((n, c) => n + won[c], 0);
+    document.getElementById('bt-sum').textContent = T(
+      `APGEV lebih baik pada ${total} dari 32 nilai: regular ${won.regular}, difficult ${won.difficult}, tough ${won.tough}, dan rata-rata ${won.average} dari 8 metrik.`,
+      `APGEV is better on ${total} of 32 values: regular ${won.regular}, difficult ${won.difficult}, tough ${won.tough} and average ${won.average} of 8 metrics.`);
+    document.getElementById('bt-cap').textContent = T('Delapan metrik PBD5K untuk keempat kategori citra', 'Eight PBD5K metrics for all four image categories');
+  }
+  addEventListener('langchange', paint);
+  paint();
+})();
+
+// tutorial: one video per language (web/tools/record_tutorial.mjs), chapters from media/tutorial-chapters.json
+(() => {
+  const v = document.getElementById('tut-v'), src = document.getElementById('tut-src'), ol = document.getElementById('tut-ch');
+  let ch = null;
+  const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  function paint() {
+    const l = window.I18N.lang;
+    if (!src.src.endsWith(`tutorial-${l}.mp4`)) { src.src = `/static/media/tutorial-${l}.mp4`; v.poster = `/static/media/tutorial-${l}.jpg`; v.load(); }
+    if (!ch) return;
+    ol.innerHTML = '';
+    ch[l].filter((c) => c.i > 0 && c.i < 8).forEach((c) => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.dataset.t = c.t; b.innerHTML = `<time>${fmt(c.t)}</time><span></span>`; b.lastChild.textContent = c.text.replace(/^\d+\.\s*/, '');
+      b.onclick = () => { v.currentTime = c.t; v.play().catch(() => {}); };
+      li.append(b); ol.append(li);
+    });
+  }
+  v.addEventListener('timeupdate', () => {
+    const bs = [...ol.querySelectorAll('button')]; let cur = -1;
+    bs.forEach((b, k) => { if (v.currentTime >= +b.dataset.t - 0.2) cur = k; });
+    bs.forEach((b, k) => b.setAttribute('aria-current', String(k === cur)));
+  });
+  fetch('/static/media/tutorial-chapters.json').then((r) => r.json()).then((d) => { ch = d; paint(); }).catch(() => {});
+  addEventListener('langchange', paint); paint();
+})();
+</script>
+<script type="module">
+// theme: dark by default, remembered; the cell figure follows
+const root = document.documentElement, tg = document.getElementById('theme-toggle');
+const frame = document.createElement('iframe');
+I18N.apply();      // before the scene copies the captions (module scripts run before DOMContentLoaded)
+const paintToggle = () => { const light = root.dataset.theme === 'light'; tg.setAttribute('aria-pressed', light); tg.querySelector('span').textContent = light ? T('Gelap', 'Dark') : T('Terang', 'Light'); document.querySelector('meta[name=theme-color]').content = light ? '#FFFFFF' : '#000000'; };
+paintToggle();
+tg.addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  localStorage.setItem('bs-theme', root.dataset.theme); paintToggle();
+  frame.contentWindow && frame.contentWindow.postMessage({ batterysightTheme: root.dataset.theme }, '*');
+});
+addEventListener('langchange', () => {
+  paintToggle();
+  frame.contentWindow && frame.contentWindow.postMessage({ batterysightLang: I18N.lang }, '*');
+});
+// smooth scrolling (Lenis, MIT, vendored): eases the wheel so the 3D story and the text move without steps
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const { default: Lenis } = await import('/static/vendor/lenis.mjs');
+  window.lenis = new Lenis({ lerp: .085, wheelMultiplier: .9, autoRaf: true, anchors: true });
+}
+const story = document.getElementById('sel');
+const fallback = () => {
+  story.classList.add('static');
+  const box = document.getElementById('story-fallback'); box.hidden = false;
+  document.getElementById('story-canvas').remove();
+  frame.src = '/static/teardown/index.html?theme=' + root.dataset.theme + '&lang=' + I18N.lang; frame.title = T('Gambar 1: meja inspeksi sinar-X untuk satu sel baterai', 'Figure 1: X-ray inspection table for one battery cell');
+  box.appendChild(frame);
+};
+const gl = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
+if (!gl || matchMedia('(prefers-reduced-motion: reduce)').matches) fallback();
+else Promise.all([import('/static/scene/scene.js'), fetch('/static/media/cell-a.json?v=final3k2').then(r => r.json()),
+  new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = '/static/media/cell-a.jpg'; })])
+  .then(([m, data, image]) => m.mountScene({
+    canvas: document.getElementById('story-canvas'), section: story, data, image,
+    captions: [...story.querySelectorAll('.captions li')], readout: document.getElementById('story-readout'), onFallback: fallback,
+  })).catch(e => { console.error(e); fallback(); });
+
+const NS = 'http://www.w3.org/2000/svg';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const data = await (await fetch('/static/media/cell-a.json?v=final3k2')).json();
+const fmt = (v, d = 0) => I18N.lang === 'en' ? v.toFixed(d) : v.toFixed(d).replace('.', ',');
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+
+// hero: every predicted endpoint on the full frame, lit from the top of the stack down
+const svg = document.getElementById('hero-dots');
+const f = el('filter', { id: 'glow', x: '-200%', y: '-200%', width: '500%', height: '500%' }, el('defs', {}, svg));
+el('feGaussianBlur', { stdDeviation: '6' }, f);
+const pts = [...data.anode.map(p => [...p, 'a']), ...data.cathode.map(p => [...p, 'c'])].sort((p, q) => p[1] - q[1]);
+const nodes = pts.map(([x, y, k]) => {
+  const g = el('g', { class: 'dot' }, svg), col = k === 'a' ? 'var(--anode)' : 'var(--cathode)';
+  el('circle', { cx: x, cy: y, r: 9, style: 'fill:' + col, filter: 'url(#glow)', opacity: .9 }, g);
+  el('circle', { class: 'core', cx: x, cy: y, r: 4.2, style: 'fill:' + col }, g);
+  return { g, k };
+});
+const nA = document.getElementById('n-anode'), nC = document.getElementById('n-cathode'), nT = document.getElementById('n-time');
+let a = 0, c = 0;
+let lit = 0;
+const light = (i) => { const n = nodes[i]; n.g.classList.add('on'); n.k === 'a' ? a++ : c++; lit = i + 1; nA.textContent = a; nC.textContent = c; nT.textContent = fmt(data.seconds * lit / nodes.length, 2); };
+if (reduce) nodes.forEach((_, i) => light(i));
+else nodes.forEach((_, i) => setTimeout(() => light(i), 900 + i * 55));
+
+// overhang: the same frame, cropped to the stack tips and enlarged pixel for pixel
+const [L, TOP, R, B] = data.box, W = R - L, H = B - TOP;
+const img = new Image(); img.src = '/static/media/cell-a.jpg'; await img.decode();
+const cv = document.getElementById('zoom-canvas'); cv.width = W; cv.height = H;
+cv.getContext('2d').drawImage(img, L, TOP, W, H, 0, 0, W, H);
+const zs = document.getElementById('zoom-svg'); zs.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const A = [...data.anode].sort((p, q) => p[1] - q[1]), C = [...data.cathode].sort((p, q) => p[1] - q[1]);
+if (A.length === C.length + 1) C.forEach((p, j) => {
+  for (const q of [A[j], A[j + 1]]) el('line', { class: 'oh', x1: p[0] - L, y1: p[1] - TOP, x2: q[0] - L, y2: p[1] - TOP }, zs);
+});
+for (const [x, y] of A) el('circle', { cx: x - L, cy: y - TOP, r: 2.1, style: 'fill:var(--anode)', stroke: '#000', 'stroke-width': .5 }, zs);
+for (const [x, y] of C) el('circle', { cx: x - L, cy: y - TOP, r: 2.1, style: 'fill:var(--cathode)', stroke: '#000', 'stroke-width': .5 }, zs);
+const oh = data.overhang_px.flat();
+document.getElementById('oh-n').textContent = data.overhang_px.length;
+const ohMean = oh.reduce((s, v) => s + v, 0) / oh.length;
+function paintNums() {     // decimal comma in Indonesian, decimal point in English
+  nT.textContent = fmt(data.seconds * lit / nodes.length, 2);
+  document.getElementById('oh-mean').textContent = fmt(ohMean, 1);
+}
+paintNums(); addEventListener('langchange', paintNums);
+const zoom = document.getElementById('zoom');
+new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { zoom.classList.add('on'); o.disconnect(); } }), { threshold: .35 }).observe(zoom);
+
+// how-it-works illustrations: the stack tips of the same image (4:3 window around the tip box), real predicted points
+{
+  // room above the first tip and below the last one, so the chips of step 3 never cover a point
+  const y0 = TOP - 16, h = B - TOP + 16 + 72, cx = (L + R) / 2, w = h * 4 / 3, vb = `${(cx - w / 2).toFixed(1)} ${y0} ${w.toFixed(1)} ${h}`;
+  const fig = (id, body) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', vb); s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = `<image href="/static/media/cell-a.jpg" width="1000" height="1000"/>${body}`; document.getElementById(id).prepend(s); };
+  const pts = [...A.map((p) => [...p, '#E59A62']), ...C.map((p) => [...p, '#9CCBE3'])].sort((p, q) => p[1] - q[1]);
+  const dots = (r) => pts.map(([x, y, c], i) => `<circle class="sd" cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#000" stroke-width=".6" style="transition-delay:${reduce ? 0 : 200 + i * 35}ms"/>`).join('');
+  fig('sfig-2', dots(3.2));
+  const lines = A.length === C.length + 1 ? C.map((p, j) => [A[j], A[j + 1]].map((q) => `<line class="oh" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${p[1]}" vector-effect="non-scaling-stroke"/>`).join('')).join('') : '';
+  fig('sfig-3', `<rect x="0" y="0" width="1000" height="1000" fill="rgba(0,0,0,.35)"/>${lines}${dots(2.4)}`);
+  const steps = document.getElementById('cara-kerja');
+  new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { steps.classList.add('on'); o.disconnect(); } }), { threshold: .25 }).observe(steps);
+}
+</script>
+</body>
+</html>

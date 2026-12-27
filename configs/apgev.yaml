@@ -1,0 +1,63 @@
+# APGEV final configuration, as reported in the thesis.
+# Model and loss settings follow APGCC's released configuration unless noted.
+
+model:
+  encoder: vgg16_bn
+  row: 2                       # reference points per anchor cell: row x line = K = 4
+  line: 2
+  decoder:
+    num_classes: 3             # background, anode, cathode
+    inner_planes: 64
+    feat_layers: [3, 4]
+    pos_dim: 32
+    ultra_pe: true
+    learn_pe: false
+    unfold: false
+    local: true
+    no_aspp: false
+    require_grad: true
+    out_type: Normal
+    head_layers: [1024, 512, 256, 256]
+
+data:
+  input_size: [320, 896]       # width, height; keeps the 0.36 aspect ratio of a PBD5K cell
+  n_val: 450                   # validation images held out of the 3,000 training images
+  split_seed: 42
+
+loss:
+  ce: 1.0
+  points: 0.002                # APGCC uses 0.0002; raised 10x because PBD5K scores positions
+  eos_coef: 0.5
+  cost_class: 1.0              # matching weight lambda_c
+  cost_point: 0.05             # matching weight lambda_d
+  apg: 0.2                     # lambda_5, from the APGCC article
+  apg_number: [2, 2]           # positive and negative auxiliary points per ground-truth point
+  apg_range: [2.0, 8.0]        # px
+  apg_loc: [0.0002, 0.0002]
+  count: 1.0                   # lambda_6, counting head
+
+train:
+  batch: 8
+  weight_decay: 0.0001
+  clip_max_norm: 0.1
+  flip: 0.5                    # horizontal flip probability
+  stage1:                      # from the ShanghaiTech A weights of APGCC, constant learning rate
+    epochs: 70
+    lr: 0.0001
+    lr_backbone: 0.00001
+    schedule: constant
+    seed: 20260927
+  stage2:                      # continues stage 1, learning rate falls linearly over 20 epochs
+    epochs: 20
+    stop_after: 14             # the reported checkpoint is epoch 14
+    lr: 0.00002
+    lr_backbone: 0.000002
+    schedule: linear
+    seed: 20261029
+
+postprocess:                   # chosen on the 450 validation images
+  threshold: [0.08, 0.08]      # anode, cathode
+  radius: [0.4, 0.5]           # distance-NMS radius as a multiple of the plate pitch
+  head_veto: 2.5
+  gap_swap: true
+  confidence_limit: 0.40

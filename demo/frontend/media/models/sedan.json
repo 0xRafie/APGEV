@@ -1,0 +1,14 @@
+{
+ "kind": "model",
+ "source": "Tesla 2018 Model 3 by Ameer Studio (uchiha.321abc), CC BY 4.0, badges removed",
+ "length": 4.694,
+ "yaw": 0,
+ "wheels": {
+  "x": [
+   -1.3004,
+   1.5597
+  ],
+  "r": 0.3391,
+  "z": 0.9576
+ }
+}

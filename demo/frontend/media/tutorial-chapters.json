@@ -1,0 +1,96 @@
+{
+ "id": [
+  {
+   "i": 0,
+   "t": 5.2,
+   "text": "Buka halaman deteksi"
+  },
+  {
+   "i": 1,
+   "t": 9.9,
+   "text": "1. Pilih citra contoh"
+  },
+  {
+   "i": 2,
+   "t": 12.7,
+   "text": "2. Klik Jalankan deteksi"
+  },
+  {
+   "i": 3,
+   "t": 17,
+   "text": "3. Baca jumlah anoda dan katoda"
+  },
+  {
+   "i": 4,
+   "t": 20.7,
+   "text": "4. Klik satu katoda untuk melihat overhang-nya"
+  },
+  {
+   "i": 5,
+   "t": 28.3,
+   "text": "5. Unggah citra sinar-X Anda sendiri"
+  },
+  {
+   "i": 6,
+   "t": 31.4,
+   "text": "6. Tarik kotak di sekitar ujung plate, lalu jalankan"
+  },
+  {
+   "i": 7,
+   "t": 48.6,
+   "text": "7. Unduh hasil sebagai CSV, JSON, atau PNG"
+  },
+  {
+   "i": 8,
+   "t": 52.6,
+   "text": "apgev.danishrafie.com"
+  }
+ ],
+ "en": [
+  {
+   "i": 0,
+   "t": 4.8,
+   "text": "Open the detection page"
+  },
+  {
+   "i": 1,
+   "t": 9.5,
+   "text": "1. Pick a sample image"
+  },
+  {
+   "i": 2,
+   "t": 12.3,
+   "text": "2. Click Run detection"
+  },
+  {
+   "i": 3,
+   "t": 17.4,
+   "text": "3. Read the anode and cathode count"
+  },
+  {
+   "i": 4,
+   "t": 21.1,
+   "text": "4. Click a cathode to see its overhang"
+  },
+  {
+   "i": 5,
+   "t": 28.7,
+   "text": "5. Upload your own X-ray image"
+  },
+  {
+   "i": 6,
+   "t": 31.8,
+   "text": "6. Drag a box around the plate tips, then run"
+  },
+  {
+   "i": 7,
+   "t": 41.3,
+   "text": "7. Download the result as CSV, JSON or PNG"
+  },
+  {
+   "i": 8,
+   "t": 45.3,
+   "text": "apgev.danishrafie.com"
+  }
+ ]
+}

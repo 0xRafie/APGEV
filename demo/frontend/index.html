@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="APGEV: anode and cathode tip detection">APGEV: deteksi ujung anoda dan katoda</title>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<script src="/static/config.js"></script>
+<script src="/static/i18n.js"></script>
+<script>if (window.BS_API) fetch(window.BS_API.replace(/\/$/, '') + '/api/health').catch(() => {});   // wake the API: a released model starts loading</script>
+<script>document.documentElement.dataset.theme = localStorage.getItem('bs-theme') || 'dark';</script>
+<style>
+/* Same layout as the thesis wireframe (Gambar 3.8, tab Inferensi): input panel, annotated image, count summary,
+   endpoint table, overhang table, plus the "Tentang" tab. Look and colours follow the landing page. */
+:root{
+  --black:#000; --white:#F5F5F5; --grey:#8E8E8E; --soft:#CFCFCF; --hair:rgba(255,255,255,.14); --hair-2:rgba(255,255,255,.07);
+  --panel:#0A0B0D; --panel-2:#121419; --anode:#D9824A; --cathode:#7FB6D6;
+  --font:"Geist","Helvetica Neue",Arial,sans-serif;
+}
+html[data-theme="light"]{
+  --black:#FFFFFF; --white:#171A20; --grey:#5C5E62; --soft:#393C41; --hair:rgba(0,0,0,.12); --hair-2:rgba(0,0,0,.06);
+  --panel:#F6F7F8; --panel-2:#ECEEF1; --anode:#B8692E; --cathode:#3E7FA6;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--black);color-scheme:dark}
+html[data-theme="light"]{color-scheme:light}
+html,body{height:100%}
+body{display:flex;flex-direction:column;margin:0;background:var(--black);color:var(--white);font:400 15px/1.55 var(--font);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--white);outline-offset:3px}
+.cap{font:600 11.5px/1.25 var(--font);letter-spacing:.07em;text-transform:uppercase}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* header, as on the landing page */
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:40px;padding:0 24px;height:60px;flex:none;background:color-mix(in srgb,var(--black) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--hair-2)}
+.mark{font:600 20px/1 var(--font);letter-spacing:-.03em}
+.top nav{display:flex;align-items:center;gap:28px;margin-left:auto}
+.top nav a{opacity:.8} .top nav a:hover{opacity:1}
+.toggle{display:inline-flex;align-items:center;gap:8px;background:none;border:0;cursor:pointer;opacity:.8;padding:0}
+.toggle:hover{opacity:1} .toggle svg{width:14px;height:14px}
+.lang{display:inline-flex;align-items:center;gap:6px}
+.lang span{opacity:.35}
+.lang button{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;opacity:.5;cursor:pointer;padding:0}
+.lang button:hover{opacity:.85} .lang button[aria-pressed="true"]{opacity:1}
+
+/* tabs, inside the header */
+.tabs{display:flex;gap:26px;align-self:stretch}
+.tabs button{background:none;border:0;padding:0;cursor:pointer;color:var(--grey);font-weight:500;font-size:14.5px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--white);border-bottom-color:var(--white)}
+
+/* workspace: a slim rail of inputs, the image as the canvas, the numbers in a side panel; all on one screen */
+main{flex:1;min-height:0;padding:14px 18px 18px;overflow:auto}
+#infer{height:100%}
+.work{height:100%;min-height:560px;display:grid;grid-template-columns:clamp(196px,16vw,232px) minmax(0,1fr) clamp(330px,31vw,450px);gap:14px}
+.card{background:var(--panel);border:1px solid var(--hair);border-radius:14px;padding:18px;min-height:0}
+.rail{display:flex;flex-direction:column;padding-bottom:16px}
+.rail .scroll{flex:1;min-height:0;overflow:auto;margin:0 -18px;padding:0 18px;scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
+.rail .go{flex:none;padding-top:12px;border-top:1px solid var(--hair)}
+.side{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.side .sum{padding:18px 18px 14px;border-bottom:1px solid var(--hair)}
+.ptabs{display:flex;gap:22px;padding:0 18px;border-bottom:1px solid var(--hair)}
+.ptabs button{background:none;border:0;padding:12px 0 10px;cursor:pointer;color:var(--grey);font-size:14px;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ptabs button[aria-selected=true]{color:var(--white);border-bottom-color:var(--white)}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 18px 0}
+.side .dl{display:flex;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--hair);margin:0}
+.side .dl button{flex:1;justify-content:center;padding:8px 10px;font-size:13px;white-space:nowrap}
+.card h2{font:600 16px/1.2 var(--font);letter-spacing:-.01em;margin:0 0 14px}
+.card h2 i{font-style:italic;font-weight:500}
+
+/* input */
+.drop{display:grid;place-items:center;gap:2px;border:1.5px dashed var(--hair);border-radius:10px;padding:11px 8px;font-size:12.5px;text-align:center;color:var(--grey);cursor:pointer;transition:border-color .2s,color .2s}
+.drop b{color:var(--white);font-weight:600}
+.drop:hover,.drop.over{border-color:var(--white);color:var(--soft)}
+.sub{margin:16px 0 6px;color:var(--grey)}
+.thumbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 6px}
+.thumbs button{display:block;min-width:0;padding:3px;border:1px solid transparent;border-radius:8px;background:none;cursor:pointer;text-align:left;opacity:.8;transition:opacity .15s,border-color .15s}
+.thumbs button:hover,.thumbs button[aria-pressed=true]{opacity:1}
+.thumbs button[aria-pressed=true]{border-color:var(--white)}
+.thumbs img{width:100%;height:34px;object-fit:cover;display:block;border-radius:5px;background:#05070A}
+.thumbs b{display:block;margin-top:4px;font-size:12.5px;font-weight:500;line-height:1.25;white-space:nowrap}
+.thumbs small{display:block;font-size:12px;line-height:1.3;color:var(--grey);white-space:nowrap}
+.hint{margin:-2px 0 10px;font-size:12.5px;color:var(--grey)}
+.chosen{margin:0 0 10px;font-size:13px;color:var(--grey);min-height:1.5em;overflow-wrap:anywhere}
+.run{width:100%;white-space:nowrap;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600;background:var(--white);color:var(--black);border:0;border-radius:999px;padding:12px;cursor:pointer;transition:opacity .2s}
+.run:disabled{opacity:.35;cursor:default}
+.run svg{width:14px;height:10px}
+.err{color:var(--anode);font-size:13px;margin-top:10px}
+
+/* annotated image: always on a dark film, zoom and pan, markers drawn here so they link to the table */
+.viewer{display:flex;flex-direction:column}
+.vhead{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin-bottom:14px}
+.vhead h2{margin:0;margin-right:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--soft);font-size:13px}
+.legend span{white-space:nowrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid;margin-right:7px;vertical-align:-1px}
+.legend i.a{border-color:var(--anode)} .legend i.c{border-color:var(--cathode)}
+.zoomctl{position:absolute;right:10px;bottom:10px;z-index:4;display:inline-flex;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(5,7,10,.82);backdrop-filter:blur(6px)}
+.zoomctl button{background:none;border:0;min-width:34px;padding:6px 10px;cursor:pointer;color:#E6EBEF;font-size:13px}
+.zoomctl button:disabled{opacity:.35}
+.stages{position:relative;flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}
+.stages.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.stage{position:relative;min-height:0;border-radius:10px;overflow:hidden;background:#05070A;cursor:grab;touch-action:none}
+.tag{position:absolute;left:12px;top:10px;z-index:2;font-size:13px;color:#E6EBEF;background:rgba(5,7,10,.82);backdrop-filter:blur(6px);padding:4px 11px;border-radius:999px;pointer-events:none}
+.tag b{font-weight:600}
+.stage.drag{cursor:grabbing}
+.pan{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.pan img{display:block;user-select:none;-webkit-user-drag:none}
+.pan svg{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.pt{pointer-events:all}
+.pt{fill:transparent;stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer;transition:stroke-width .1s}
+.pt.a{stroke:#E0905A} .pt.c{stroke:#8CC4E4}
+.pt.on{stroke-width:4;fill:rgba(255,255,255,.18)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#8E9AA4;padding:24px;background:repeating-linear-gradient(0deg,transparent 0 22px,rgba(255,255,255,.035) 22px 23px)}
+.empty b{display:block;color:#E6EBEF;font:600 20px/1.2 var(--font);letter-spacing:-.02em;margin-bottom:8px}
+.scan{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 0 46%,rgba(159,211,255,.22) 50%,transparent 54%);background-size:100% 220%;animation:scan 1.4s linear infinite}
+@keyframes scan{from{background-position:0 100%}to{background-position:0 -120%}}
+.note{margin:12px 0 0;font-size:13px;color:var(--grey)}
+
+/* summary */
+.nums{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:10px 36px;margin:2px 0 10px}
+.nums b{display:block;font:600 36px/1 var(--font);letter-spacing:-.04em}
+.nums .a b{color:var(--anode)} .nums .c b{color:var(--cathode)}
+.nums span{display:block;margin-top:8px;color:var(--grey)}
+.status{font-size:13.5px;color:var(--soft)}
+.dl{display:grid;gap:8px;margin-top:auto}
+.dl button{display:flex;justify-content:space-between;align-items:center;background:none;border:1px solid var(--hair);border-radius:999px;padding:9px 16px;cursor:pointer;font-size:14px;color:var(--soft);transition:border-color .15s,color .15s}
+.dl button:hover:not(:disabled){border-color:var(--white);color:var(--white)}
+.dl button:disabled{opacity:.35;cursor:default}
+
+/* tables */
+.tbl{position:relative;flex:1;min-height:0;overflow:auto;margin:0 -6px;scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td{white-space:nowrap} th{line-height:1.3;vertical-align:bottom}
+th.n,td.n{text-align:right;padding-right:14px}
+th small{font-size:12px;color:var(--grey);font-weight:400}
+th{text-align:left;font-weight:500;color:var(--grey);padding:6px;position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--hair)}
+td{padding:6px;border-bottom:1px solid var(--hair-2)}
+tbody tr{transition:background .1s}
+tbody tr:hover,tbody tr.on{background:var(--panel-2)}
+td .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
+td .dot.a{background:var(--anode)} td .dot.c{background:var(--cathode)}
+.tempty{color:var(--grey);padding:14px 6px}
+
+/* markers: dashed = low confidence, white ring = differs from the label */
+.pt.low{stroke-dasharray:3 2.5}
+.ring{fill:none;stroke:#FFFFFF;stroke-width:2.2;vector-effect:non-scaling-stroke;pointer-events:none;paint-order:stroke}
+.ring.under{stroke:#05070A;stroke-width:5;opacity:.75;stroke-dasharray:none}
+.ring.miss{stroke-dasharray:4 3}
+.ohl line{stroke:#FFFFFF;stroke-width:2.4;vector-effect:non-scaling-stroke}
+.ohl line.under{stroke:#05070A;stroke-width:5.5;opacity:.7}
+.area{fill:rgba(255,255,255,.06);stroke:#FFFFFF;stroke-width:1.6;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+.stage.areamode{cursor:crosshair}
+.legend .x{display:none} .legend.more .x{display:inline} .legend em{font-style:italic}
+.legend i.low{border-color:var(--soft);border-style:dashed}
+.legend i.ring{border-color:var(--white);background:none}
+.tag small{display:block;font-size:12px;color:#B8C2CA;margin-top:1px}
+.linkbtn{background:none;border:0;padding:0;color:var(--white);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
+.flag{display:inline-block;margin-left:8px;font-size:11.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--hair);color:var(--soft)}
+.flag.hot{border-color:var(--white);color:var(--white)}
+.clear{margin-top:8px;font-size:13px}
+
+/* overhang */
+.ohstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 12px}
+.ohstats b{display:block;font:600 22px/1.1 var(--font);letter-spacing:-.02em}
+.ohstats span{display:block;margin-top:4px;font-size:12.5px;color:var(--grey)}
+.ohchart{width:100%;height:112px;display:block;margin-bottom:10px}
+.ohchart text{font:11px var(--font);fill:var(--grey)}
+.ohchart .gl{stroke:var(--hair-2)}
+.ohchart .med{stroke:var(--grey);stroke-dasharray:3 3}
+.ohchart .up{fill:var(--white)} .ohchart .dn{fill:none;stroke:var(--white);stroke-width:1.2}
+.ohchart .hl{fill:var(--panel-2)}
+.ohchart .fl{fill:none;stroke:var(--white);stroke-width:1}
+.ohchart .fltx{fill:var(--white)}
+.ohleg{display:flex;gap:14px;font-size:12.5px;color:var(--grey);margin:-2px 0 8px}
+.ohleg i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:0}
+.ohleg i.up{background:var(--white)} .ohleg i.dn{border:1.2px solid var(--white)}
+#toh tr{cursor:pointer}
+
+/* about */
+.about{max-width:72ch;font-size:16px;color:var(--soft)}
+.about h2{font:600 22px/1.2 var(--font);letter-spacing:-.02em;color:var(--white);margin:30px 0 10px}
+.about p{margin:0}
+
+/* cathode numbers on the film (shown once zoomed in), sized in screen pixels whatever the zoom */
+.lbl text{display:none} .lbl.show text,.lbl text.cur,.lbl text.on{display:inline}
+.lbl text{fill:#E6EBEF;stroke:#05070A;stroke-opacity:.85;paint-order:stroke;font-family:var(--font);font-weight:600;pointer-events:none}
+.lbl .v{fill:#A9B4BC;font-weight:400}
+.lbl text.hot,.lbl text.hot .v{fill:#FFFFFF}
+.lbl text.cur,.lbl text.on,.lbl text.cur .v,.lbl text.on .v{fill:#FFFFFF}
+/* step through cathodes and through the points that differ from the label */
+.stepctl{position:absolute;left:10px;bottom:10px;z-index:4;display:inline-flex;align-items:center;gap:2px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(5,7,10,.82);backdrop-filter:blur(6px);color:#E6EBEF;font-size:13px}
+.stepctl button{background:none;border:0;padding:6px 10px;cursor:pointer;color:#E6EBEF;font-size:13px;white-space:nowrap}
+.stepctl button:disabled{opacity:.35;cursor:default}
+.stepctl button:focus-visible,.zoomctl button:focus-visible{outline-offset:-3px;border-radius:999px}
+.stepctl .pos{min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
+.stepctl .sep{width:1px;align-self:stretch;margin:6px 2px;background:rgba(255,255,255,.18)}
+/* model details: the identity and configuration behind this result, as Bab 3 asks of every output */
+.mdl{border-top:1px solid var(--hair);padding:0 18px;font-size:12.5px;color:var(--soft)}
+.mdl summary{cursor:pointer;padding:9px 0;color:var(--grey);list-style:none;display:flex;justify-content:space-between}
+.mdl summary::-webkit-details-marker{display:none}
+.mdl summary::after{content:"+";color:var(--grey)} .mdl[open] summary::after{content:"−"}
+.mdl dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 10px}
+.mdl dt{color:var(--grey)} .mdl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+/* hover tooltip on the image */
+.tip{position:absolute;z-index:3;pointer-events:none;font-size:12.5px;line-height:1.45;color:#E6EBEF;background:rgba(5,7,10,.9);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:7px 10px;white-space:nowrap;transform:translate(14px,-50%)}
+.tip b{font-weight:600}
+/* one reveal when a result arrives: a sweep runs down the film and the points appear as it passes */
+.sweep{position:absolute;left:0;right:0;top:0;height:2px;z-index:2;pointer-events:none;background:rgba(159,211,255,.9);box-shadow:0 0 18px 4px rgba(159,211,255,.45);opacity:0}
+.sweep.go{animation:sweep .9s cubic-bezier(.4,0,.2,1) both}
+@keyframes sweep{0%{opacity:1;transform:translateY(0)}92%{opacity:1}100%{opacity:0;transform:translateY(var(--h))}}
+.pt.rv{animation:pop .35s ease-out both;animation-delay:var(--d);transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{opacity:0;transform:scale(.3)}}
+
+@media (max-width:900px){
+  html,body{height:auto} body{display:block} main{overflow:visible;padding:14px}
+  .work{display:flex;flex-direction:column;height:auto}
+  .viewer{height:78vh} .side{height:auto} .pane{flex:none} .tbl{flex:none;max-height:380px}
+  .thumbs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .top{gap:0 16px;padding:10px 14px 0;flex-wrap:wrap;height:auto} .top nav{gap:16px}
+  .top .tabs{order:3;width:100%;height:42px;margin-top:6px}
+}
+/* short screens (720-800 px projectors, 125% zoom): the side panel tightens so the overhang table keeps rows */
+@media (min-width:901px) and (max-height:820px){
+  .side .sum{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;padding:12px 16px}
+  .nums{gap:4px 18px;margin:0} .nums b{font-size:28px} .nums span{margin-top:4px;font-size:10.5px}
+  .status{font-size:12.5px;line-height:1.4}
+  .ptabs button{padding:9px 0 8px}
+  .pane{padding-top:10px}
+  .ohstats{margin:0 0 6px} .ohstats b{font-size:18px} .ohstats span{margin-top:2px}
+  .ohleg{margin:0 0 2px;font-size:12px}
+  .ohchart{height:78px;margin-bottom:4px}
+  td{padding:4px 6px}
+  .side .dl{padding:8px 16px 10px}
+  .card h2{margin-bottom:10px}
+  .rail .hint{display:none} .sub{margin:12px 0 6px} .drop{padding:8px} .thumbs{gap:4px 6px}
+  .thumbs img{height:26px} .thumbs b{margin-top:2px;font-size:12px} .thumbs small{font-size:11.5px}
+  .chosen{margin-bottom:8px;font-size:12.5px} .run{padding:10px}
+}
+@media (prefers-reduced-motion:reduce){ .scan{animation:none} .sweep.go,.pt.rv{animation:none} }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="/" aria-label="APGEV, halaman depan" data-en-aria-label="APGEV, home">APGEV</a>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="infer" data-en="Inference">Inferensi</button>
+    <button role="tab" aria-selected="false" data-tab="about" data-en="About and limits of interpretation">Tentang dan batas interpretasi</button>
+  </div>
+  <nav aria-label="Utama" data-en-aria-label="Main" class="cap">
+    <a href="/" data-en="Home">Beranda</a>
+    <button class="toggle cap" id="theme-toggle" type="button" aria-pressed="false"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 1a6 6 0 0 1 0 12z" fill="currentColor"/></svg><span>Terang</span></button>
+    <div class="lang cap" role="group" aria-label="Bahasa" data-en-aria-label="Language"><button type="button" data-lang="id" aria-pressed="true">ID</button><span aria-hidden="true">/</span><button type="button" data-lang="en" aria-pressed="false">EN</button></div>
+  </nav>
+</header>
+<main>
+<div id="infer">
+  <div class="work">
+    <section class="card rail">
+      <h2 data-en="Choose an image">Pilih citra</h2>
+      <div class="scroll">
+      <div class="drop" id="drop" tabindex="0" role="button"><b data-en="Upload an image">Unggah citra</b><span data-en="PNG/JPEG, drag or click">PNG/JPEG, seret atau klik</span></div>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/bmp" hidden>
+      <div class="sub cap" data-en="Sample images">Citra contoh</div>
+      <p class="hint" data-en="Numbers: anodes / cathodes in the label.">Angka: anoda / katoda pada label.</p>
+      <div class="thumbs" id="thumbs"></div>
+      </div>
+      <div class="go">
+      <div class="chosen" id="chosen" data-en="No image chosen yet.">Belum ada citra dipilih.</div>
+      <button class="run" id="run" disabled>Jalankan deteksi <svg viewBox="0 0 14 10" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+      <div class="err" id="err" role="alert"></div>
+      </div>
+    </section>
+    <section class="card viewer">
+      <div class="vhead">
+        <h2 data-en="Detection result">Hasil deteksi</h2>
+        <div class="legend" id="legend"><span data-en="<i class=&quot;a&quot;></i>Anode"><i class="a"></i>Anoda</span><span data-en="<i class=&quot;c&quot;></i>Cathode"><i class="c"></i>Katoda</span><span class="x" data-en="<i class=&quot;low&quot;></i>Low <em>confidence</em>"><i class="low"></i><em>Confidence</em> rendah</span><span class="x gtonly" data-en="<i class=&quot;ring&quot;></i>Differs from label"><i class="ring"></i>Beda dari label</span></div>
+      </div>
+      <div class="stages" id="stages">
+        <div class="stepctl" id="stepctl" hidden><button id="sprev" aria-label="Katoda sebelumnya" title="Katoda sebelumnya (←)" data-en-aria-label="Previous cathode" data-en-title="Previous cathode (←)">‹</button><span class="pos" id="spos">Katoda –</span><button id="snext" aria-label="Katoda berikutnya" title="Katoda berikutnya (→)" data-en-aria-label="Next cathode" data-en-title="Next cathode (→)">›</button><span class="sep"></span><button id="sflag" title="Lompat ke katoda bertanda periksa" data-en-title="Jump to a cathode flagged for checking">Periksa</button><button id="sdiff" title="Lompat ke titik yang berbeda dari label" data-en-title="Jump to a point that differs from the label">Beda label</button></div>
+        <div class="zoomctl"><button id="zout" aria-label="Perkecil" data-en-aria-label="Zoom out" disabled>−</button><button id="zfit" data-en="Fit" disabled>Pas</button><button id="zin" aria-label="Perbesar" data-en-aria-label="Zoom in" disabled>+</button></div>
+        <div class="stage" id="stage">
+          <div class="pan" id="pan" hidden><img id="vimg" alt="Citra sinar-X dengan ujung plate hasil prediksi" data-en-alt="X-ray image with the predicted plate tips"><svg id="vsvg"></svg></div>
+          <span class="tag" id="tagp" hidden></span>
+          <div class="empty" id="empty"><div data-en="<b>No image yet</b>Choose a sample image or upload an X-ray image,<br>then run the detection."><b>Belum ada citra</b>Pilih citra contoh atau unggah citra sinar-X,<br>lalu jalankan deteksi.</div></div>
+          <div class="scan" id="scan" hidden></div>
+          <div class="sweep" id="sweep"></div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <div class="stage" id="stage2" hidden>
+          <div class="pan" id="pan2"><img id="vimg2" alt="Citra sinar-X dengan ujung plate menurut label PBD5K" data-en-alt="X-ray image with the plate tips from the PBD5K label"><svg id="vsvg2"></svg></div>
+          <span class="tag" id="tagg"></span>
+          <div class="sweep" id="sweep2"></div>
+        </div>
+      </div>
+      <p class="note" id="note"></p>
+    </section>
+    <section class="card side">
+      <div class="sum">
+        <div class="nums"><div class="a"><b id="na">–</b><span class="cap" data-en="Anodes">Anoda</span></div><div class="c"><b id="nc">–</b><span class="cap" data-en="Cathodes">Katoda</span></div></div>
+        <div class="status" id="status" data-en="<i>Overhang</i> not computed yet."><i>Overhang</i> belum dihitung.</div>
+      </div>
+      <div class="ptabs" role="tablist">
+        <button role="tab" aria-selected="true" data-pane="poh" data-en="<i>Overhang</i> per cathode"><i>Overhang</i> per katoda</button>
+        <button role="tab" aria-selected="false" data-pane="pep"><i>Endpoint</i></button>
+      </div>
+      <div class="pane" id="poh">
+        <div id="ohtop" hidden>
+          <div class="ohstats"><div><b id="ohmin">–</b><span id="ohminw">Terkecil</span></div><div><b id="ohmed">–</b><span>Median</span></div><div><b id="ohmax">–</b><span data-en="Largest">Terbesar</span></div></div>
+          <div class="ohleg"><span data-en="<i class=&quot;up&quot;></i>To the anode above"><i class="up"></i>Ke anoda di atasnya</span><span data-en="<i class=&quot;dn&quot;></i>To the anode below"><i class="dn"></i>Ke anoda di bawahnya</span></div>
+          <svg class="ohchart" id="ohchart" role="img" aria-label="Overhang setiap katoda dalam piksel" data-en-aria-label="Overhang of each cathode in pixels"></svg>
+        </div>
+        <div class="tbl"><table><thead><tr><th data-en="Cathode">Katoda</th><th class="n" title="Evaluator PBD5K menyebutnya overhang kiri" data-en-title="The PBD5K evaluator calls it the left overhang" data-en="To anode above<br><small>left</small>">Ke anoda atas<br><small>kiri</small></th><th class="n" title="Evaluator PBD5K menyebutnya overhang kanan" data-en-title="The PBD5K evaluator calls it the right overhang" data-en="To anode below<br><small>right</small>">Ke anoda bawah<br><small>kanan</small></th></tr></thead><tbody id="toh"><tr><td colspan="3" class="tempty" data-en="Appears after detection.">Muncul setelah deteksi.</td></tr></tbody></table></div>
+      </div>
+      <div class="pane" id="pep" hidden>
+        <div class="tbl"><table><thead><tr><th>No</th><th data-en="Class">Kelas</th><th class="n">x</th><th class="n">y</th><th class="n"><i>Confidence</i></th></tr></thead><tbody id="tep"><tr><td colspan="5" class="tempty" data-en="Appears after detection.">Muncul setelah deteksi.</td></tr></tbody></table></div>
+      </div>
+      <details class="mdl" id="mdl"><summary data-en="Model details">Detail model</summary><dl id="mdldl"></dl></details>
+      <div class="dl">
+        <button id="dlcsv" disabled>CSV</button>
+        <button id="dljson" disabled>JSON</button>
+        <button id="dlpng" disabled title="Citra beranotasi" data-en-title="Annotated image">PNG</button>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="about" hidden><div class="about" id="aboutbody"></div></div>
+</main>
+<script>
+I18N.apply();      // the page script runs before DOMContentLoaded, so swap the static text first
+const $ = (id) => document.getElementById(id);
+const dec = (s) => I18N.lang === 'en' ? s : s.replace('.', ',');      // decimal comma in Indonesian only
+const API = (window.BS_API || '').replace(/\/$/, '');      // '' locally; the Cloud Run URL on the public site
+let pick = null, result = null, info = null, rows = [];
+
+// theme, shared with the landing page
+const root = document.documentElement, tg = $('theme-toggle');
+const paintToggle = () => { const light = root.dataset.theme === 'light'; tg.setAttribute('aria-pressed', light); tg.querySelector('span').textContent = light ? T('Gelap', 'Dark') : T('Terang', 'Light'); };
+paintToggle();
+tg.onclick = () => { root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; localStorage.setItem('bs-theme', root.dataset.theme); paintToggle(); };
+
+// tabs
+document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', x === b));
+  $('infer').hidden = b.dataset.tab !== 'infer'; $('about').hidden = b.dataset.tab !== 'about';
+});
+
+// side panel tabs: overhang (default) and endpoint
+document.querySelectorAll('.ptabs button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.ptabs button').forEach((x) => x.setAttribute('aria-selected', x === b));
+  for (const id of ['poh', 'pep']) $(id).hidden = id !== b.dataset.pane;
+  if (b.dataset.pane === 'poh') chart();
+});
+
+// samples and the about text
+// The 8 samples ship with the site as static files (web/tools/export_samples.py), so they work without the API;
+// only an uploaded image needs the detection server. Without the static set (local runs) the API serves them.
+const SAMPLES = window.BS_SAMPLES || '', STATIC = !!SAMPLES;
+fetch(STATIC ? `${SAMPLES}/info.json` : `${API}/api/info`).then((r) => r.json())
+  .then((d) => {
+  info = d;
+  d.samples.forEach((s, n) => {
+    const b = document.createElement('button'); b.title = s.id; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = `<img alt="" src="${STATIC ? `${SAMPLES}/thumbs/${encodeURIComponent(s.id)}.png` : `${API}/api/thumb/${encodeURIComponent(s.id)}`}"><b>${s.group}</b><small>${s.gt[0]} / ${s.gt[1]}</small>`;
+    b.__sample = s; b.setAttribute('aria-label', sampleAria(s));
+    b.onclick = () => choose({ sample: s.id, s }, sampleText(s), b); $('thumbs').append(b);
+  });
+  about(d.model);
+  // open on a finished example, so the page never greets a visitor with empty tables
+  const first = $('thumbs').querySelector('button'); if (first) { first.click(); $('run').click(); }
+}).catch(() => { $('chosen').textContent = T('Server deteksi belum bisa dihubungi. Muat ulang halaman sebentar lagi.', 'The detection server cannot be reached yet. Reload the page in a moment.'); });
+const sampleAria = (s) => T(`${s.label}, label ${s.gt[0]} anoda dan ${s.gt[1]} katoda`, `${s.label}, label ${s.gt[0]} anodes and ${s.gt[1]} cathodes`);
+const sampleText = (s) => T(`${s.label}. Label: ${s.gt[0]} anoda, ${s.gt[1]} katoda.`, `${s.label}. Label: ${s.gt[0]} anodes, ${s.gt[1]} cathodes.`);
+
+// language switch (web/static/i18n.js swaps the static text): rewrite everything this script wrote
+addEventListener('langchange', () => {
+  paintToggle();
+  document.querySelectorAll('#thumbs button').forEach((b) => b.__sample && b.setAttribute('aria-label', sampleAria(b.__sample)));
+  if (info) about(info.model);
+  if (mode === 'area' && pick?.file) { areaLabel(); $('tagp').innerHTML = areaTag(); }
+  else if (pick?.s) $('chosen').innerHTML = sampleText(pick.s);
+  else if (pick?.file) $('chosen').textContent = pick.file.name;
+  if (!$('run').disabled) $('run').firstChild.textContent = T('Jalankan deteksi ', 'Run detection ');
+  if ($('err').textContent && lastErr) $('err').textContent = I18N.server(lastErr);
+  if (result && mode !== 'area') render(result, false);
+});
+
+function about(m) {
+  $('aboutbody').innerHTML = I18N.lang === 'en' ? aboutEn(m) : `<h2>Apa yang dilakukan aplikasi ini</h2><p>Aplikasi menerima satu citra sinar-X sel baterai, menemukan ujung setiap <i>plate</i> anoda dan katoda (<i>endpoint</i>), menghitung jumlahnya, lalu mengukur <i>overhang</i>, yaitu seberapa jauh ujung setiap katoda tertinggal dari ujung anoda di atas dan di bawahnya.</p>
+<h2>Cara membaca hasil</h2><p>Lingkaran oranye adalah anoda dan lingkaran biru adalah katoda. Lingkaran putus-putus menandai titik dengan <i>confidence</i> di bawah 0,5 atau titik yang disisipkan model untuk melengkapi urutan <i>plate</i>, sehingga titik itu yang paling perlu diperiksa. Pada citra contoh, label PBD5K tampil di sebelah kanan. Cincin putih menandai <i>plate</i> yang berlebih dalam prediksi, sedangkan cincin putih putus-putus menandai <i>plate</i> pada label yang tidak ditemukan model. Titik yang hanya bergeser tidak ditandai, tetapi pergeserannya terlihat saat kedua sisi dibandingkan.</p>
+<p style="margin-top:12px">Koordinat ditulis dalam piksel citra asli. <i>Overhang</i> hanya dihitung bila jumlah anoda satu lebih banyak daripada jumlah katoda, sehingga setiap katoda terapit dua anoda. Evaluator PBD5K menyebut kedua nilainya <i>overhang</i> kiri dan kanan; pada citra ini keduanya adalah jarak mendatar ke anoda di atas dan di bawah katoda. Nilai yang berbeda lebih dari 30% dari median citra yang sama diberi tanda periksa. Tanda ini hanya membantu membaca, bukan keputusan mutu.</p>
+<h2>Seberapa akurat</h2><p>Pada 2.000 citra set uji PBD5K, jumlah <i>plate</i> tepat pada 97,5% citra <i>regular</i>, 93,2% citra <i>difficult</i>, dan 71,8% citra <i>tough</i>. Artinya, pada citra yang paling sulit lebih dari satu dari empat hasil hitungan masih meleset. Sebagai pembanding, MDCNeXt memperoleh 97,7%, 90,3%, dan 51,4% pada set uji yang sama.</p>
+<h2>Batas interpretasi</h2><p>Hasil adalah prediksi model, bukan keputusan lolos atau gagal mutu. <i>Overhang</i> ditulis dalam piksel karena PBD5K tidak menyertakan jarak dan perbesaran pemindaian, dan ambang toleransinya ditetapkan oleh masing-masing produsen. Model hanya dilatih pada PBD5K, sehingga citra dari mesin sinar-X lain dapat menghasilkan prediksi yang salah. Untuk citra yang diunggah, hasil paling andal bila kotak area hanya mencakup ujung <i>plate</i>. Citra yang diunggah hanya diproses di memori server dan tidak disimpan.</p>
+<h2>Model dan konfigurasi</h2><p>APGCC (VGG16-BN) dengan <i>counting head</i>, bobot epoch ${m.apgcc_epoch}, menentukan jumlah dan posisi titik. Model dilatih ulang pada seluruh 3.000 citra latih PBD5K. Crop diubah ukurannya ke ${m.input} piksel (lebar × tinggi), <i>threshold</i> ${m.postproc.ta}, dan <i>distance-NMS</i> per kelas dengan radius ${m.postproc.ra} (anoda) dan ${m.postproc.rc} (katoda) kali jarak antarplate. Aplikasi memanggil fungsi inferensi yang sama dengan skrip evaluasi set uji.</p>`;
+}
+function aboutEn(m) {
+  return `<h2>What this application does</h2><p>The application takes one X-ray image of a battery cell, finds the tip of every anode and cathode <i>plate</i> (the <i>endpoint</i>), counts them, and then measures the <i>overhang</i>: how far the tip of each cathode falls short of the tips of the anodes above and below it.</p>
+<h2>How to read the result</h2><p>Orange circles are anodes and blue circles are cathodes. A dashed circle marks a point with <i>confidence</i> below 0.5 or a point the model inserted to complete the plate sequence, so these are the points most worth checking. For sample images, the PBD5K label is shown on the right. A white ring marks a plate that is extra in the prediction, and a dashed white ring marks a plate in the label that the model did not find. A point that is only shifted is not marked, but the shift is visible when the two sides are compared.</p>
+<p style="margin-top:12px">Coordinates are in pixels of the original image. The <i>overhang</i> is computed only when there is exactly one more anode than cathodes, so every cathode lies between two anodes. The PBD5K evaluator calls the two values the left and right <i>overhang</i>; in these images they are the horizontal distances to the anode above and the anode below the cathode. A value more than 30% away from the median of the same image is flagged for checking. The flag only helps reading; it is not a quality decision.</p>
+<h2>How accurate</h2><p>On the 2,000 images of the PBD5K test set, the plate count is exact on 97.5% of the <i>regular</i> images, 93.2% of the <i>difficult</i> images and 71.8% of the <i>tough</i> images. So on the hardest images more than one count in four is still wrong. For comparison, MDCNeXt reaches 97.7%, 90.3% and 51.4% on the same test set.</p>
+<h2>Limits of interpretation</h2><p>The result is a model prediction, not a pass or fail quality decision. The <i>overhang</i> is given in pixels because PBD5K does not include the scan distance and magnification, and each manufacturer sets its own tolerance. The model was trained on PBD5K only, so images from other X-ray machines can give wrong predictions. For uploaded images, the result is most reliable when the area box covers only the plate tips. Uploaded images are processed in server memory only and are not stored.</p>
+<h2>Model and configuration</h2><p>APGCC (VGG16-BN) with a <i>counting head</i>, weights from epoch ${m.apgcc_epoch}, sets the count and the point positions. The model was retrained on all 3,000 PBD5K training images. The crop is resized to ${m.input} pixels (width × height), <i>threshold</i> ${m.postproc.ta}, and class-wise <i>distance-NMS</i> with a radius of ${m.postproc.ra} (anode) and ${m.postproc.rc} (cathode) times the plate spacing. The application calls the same inference function as the test-set evaluation script.</p>`;
+}
+
+// input: a sample runs as is; an uploaded image is shown first so a box can be drawn around the plate tips
+let mode = null, areaURL = null;
+$('drop').onclick = () => $('file').click();
+$('drop').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); };
+$('file').onchange = (e) => { const f = e.target.files[0]; if (f) upload(f); e.target.value = ''; };
+['dragover', 'dragleave', 'drop'].forEach((ev) => $('drop').addEventListener(ev, (e) => {
+  e.preventDefault(); $('drop').classList.toggle('over', ev === 'dragover');
+  if (ev === 'drop' && e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]);
+}));
+function choose(p, label, btn) {
+  pick = p; $('chosen').innerHTML = label; $('run').disabled = false; $('err').textContent = '';
+  document.querySelectorAll('.thumbs button').forEach((x) => x.setAttribute('aria-pressed', x === btn));
+  if (p.sample && mode === 'area') leaveArea();
+}
+function upload(f) {
+  choose({ file: f, box: null }, '', null);
+  if (areaURL) URL.revokeObjectURL(areaURL);
+  areaURL = URL.createObjectURL(f);
+  const img = $('vimg');
+  img.onload = () => {
+    img.onload = null; mode = 'area'; result = null;
+    Z.w = img.naturalWidth; Z.h = img.naturalHeight; img.width = Z.w; img.height = Z.h;
+    const sv = $('vsvg'); sv.setAttribute('viewBox', `0 0 ${Z.w} ${Z.h}`); sv.setAttribute('width', Z.w); sv.setAttribute('height', Z.h); sv.innerHTML = '';
+    $('empty').hidden = true; $('pan').hidden = false; $('stage2').hidden = true; $('stages').classList.remove('two');
+    $('stage').classList.add('areamode'); $('tagp').hidden = false;
+    $('tagp').innerHTML = areaTag();
+    $('legend').classList.remove('more'); $('note').textContent = '';
+    ['zin', 'zfit'].forEach((i) => $(i).disabled = false); fit(); areaLabel();
+  };
+  img.src = areaURL;
+}
+const areaTag = () => T('<b>Tarik kotak</b> di sekitar ujung <i>plate</i><small>Tanpa kotak, seluruh citra dipakai</small>',
+  '<b>Draw a box</b> around the <i>plate</i> tips<small>Without a box, the whole image is used</small>');
+function areaLabel() {
+  const b = pick.box;
+  $('chosen').innerHTML = `${pick.file.name}<br>${b ? T(`Kotak ${Math.round(b[2] - b[0])} × ${Math.round(b[3] - b[1])} piksel. <button class="linkbtn" id="unbox">Hapus kotak</button>`, `Box ${Math.round(b[2] - b[0])} × ${Math.round(b[3] - b[1])} pixels. <button class="linkbtn" id="unbox">Remove box</button>`) : T('Belum ada kotak: seluruh citra akan dipakai.', 'No box yet: the whole image will be used.')}`;
+  if (b) $('unbox').onclick = () => { pick.box = null; $('vsvg').innerHTML = ''; areaLabel(); };
+}
+function leaveArea() { mode = null; $('stage').classList.remove('areamode'); }
+const toImg = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - Z.x) / Z.z, (e.clientY - r.top - Z.y) / Z.z]; };
+const clampI = ([x, y]) => [Math.min(Math.max(x, 0), Z.w), Math.min(Math.max(y, 0), Z.h)];
+
+// zoom and pan
+const Z = { z: 1, x: 0, y: 0, min: 1, w: 0, h: 0 };
+// both panes (prediction left, label right) share one zoom and pan, so the same plate sits at the same place
+const applyZ = () => {
+  for (const id of ['pan', 'pan2']) $(id).style.transform = `translate(${Z.x}px, ${Z.y}px) scale(${Z.z})`;
+  $('zout').disabled = Z.z <= Z.min * 1.01;
+  const g = document.getElementById('lbl');
+  if (g) { g.style.fontSize = `${12.5 / Z.z}px`; g.style.strokeWidth = `${3.2 / Z.z}px`; g.classList.toggle('show', (+g.dataset.gap || 0) * Z.z >= 15); }     // only when neighbouring numbers cannot collide
+};
+function fit() {
+  const st = $('stage').getBoundingClientRect();
+  const top = $('tagp').hidden ? 12 : $('tagp').offsetHeight + 18, bottom = 52, h = Math.max(st.height - top - bottom, 60);
+  Z.min = Z.z = Math.min((st.width - 16) / Z.w, h / Z.h);
+  Z.x = (st.width - Z.w * Z.z) / 2; Z.y = top + (h - Z.h * Z.z) / 2; applyZ();
+}
+function zoomAt(f, cx, cy) {
+  const z = Math.min(Math.max(Z.z * f, Z.min), Z.min * 12);
+  Z.x = cx - (cx - Z.x) * (z / Z.z); Z.y = cy - (cy - Z.y) * (z / Z.z); Z.z = z; applyZ();
+}
+function zoomTo(px, py, k = 5) {     // centre a view-pixel point at k times the fitted zoom
+  const st = $('stage').getBoundingClientRect();
+  Z.z = Z.min * k; Z.x = st.width / 2 - px * Z.z; Z.y = st.height / 2 - py * Z.z; applyZ();
+}
+let drag = null;
+for (const st of [$('stage'), $('stage2')]) {
+  st.addEventListener('wheel', (e) => { if ($('pan').hidden) return; e.preventDefault(); const r = st.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  st.addEventListener('pointerdown', (e) => {
+    if ($('pan').hidden || e.target.classList.contains('pt')) return;
+    if (mode === 'area' && st.id === 'stage') drag = { box: clampI(toImg(e)) };
+    else drag = { x: e.clientX - Z.x, y: e.clientY - Z.y };
+    st.classList.add('drag'); st.setPointerCapture(e.pointerId);
+  });
+  st.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (drag.box) {
+      const [x0, y0] = drag.box, [x1, y1] = clampI(toImg(e));
+      pick.box = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
+      const [l, t, r, b] = pick.box;
+      $('vsvg').innerHTML = `<rect class="area" x="${l}" y="${t}" width="${r - l}" height="${b - t}"></rect>`;
+      areaLabel(); return;
+    }
+    Z.x = e.clientX - drag.x; Z.y = e.clientY - drag.y; applyZ();
+  });
+  st.addEventListener('pointerup', () => {
+    if (drag?.box && pick.box && (pick.box[2] - pick.box[0] < 16 || pick.box[3] - pick.box[1] < 16)) { pick.box = null; $('vsvg').innerHTML = ''; areaLabel(); }
+    drag = null; st.classList.remove('drag');
+  });
+}
+const centre = () => { const r = $('stage').getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+$('zin').onclick = () => zoomAt(1.5, ...centre());
+$('zout').onclick = () => zoomAt(1 / 1.5, ...centre());
+$('zfit').onclick = fit;
+addEventListener('resize', () => { if (!$('pan').hidden) fit(); });
+
+// run
+let lastErr = '';      // the server's own words, so a language switch can translate them again
+$('run').onclick = async () => {
+  const fd = new FormData();
+  if (pick.sample) fd.append('sample', pick.sample);
+  else { fd.append('file', pick.file); if (pick.box) fd.append('box', pick.box.map(Math.round).join(',')); }
+  $('run').disabled = true; $('run').firstChild.textContent = T('Mendeteksi… ', 'Detecting… '); $('err').textContent = ''; lastErr = ''; $('scan').hidden = false;
+  try {
+    // a server that was asleep loads the model first (tens of seconds); say so instead of looking stuck
+    const slow = setTimeout(() => { $('err').style.color = 'var(--grey)'; $('err').textContent = T('Masih memproses. Kalau server baru dinyalakan, akses pertama bisa sampai sekitar 30 detik.', 'Still processing. If the server has just started, the first request can take about 30 seconds.'); lastErr = ''; }, 8000);
+    let r;
+    try {
+      r = STATIC && pick.sample ? await fetch(`${SAMPLES}/${encodeURIComponent(pick.sample)}.json`)
+        : await fetch(`${API}/api/predict`, { method: 'POST', body: fd });
+    } catch (e) {
+      throw new Error(pick.sample ? T('Server deteksi belum bisa dihubungi.', 'The detection server cannot be reached yet.') : T('Server deteksi sedang tidak aktif, jadi unggah citra belum bisa dipakai. Citra contoh tetap bisa dicoba.', 'The detection server is not running, so uploads cannot be used yet. The sample images still work.'));
+    } finally { clearTimeout(slow); }
+    $('err').textContent = ''; $('err').style.color = '';
+    const d = await r.json().catch(() => ({ detail: `Server menjawab ${r.status}.` })); if (!r.ok) { lastErr = d.detail; throw new Error(I18N.server(d.detail)); }
+    leaveArea(); result = d; render(d);
+  } catch (e) { $('err').textContent = e.message; }
+  finally { $('run').disabled = false; $('run').firstChild.textContent = T('Jalankan deteksi ', 'Run detection '); $('scan').hidden = true; }
+};
+
+const f1 = (v) => v == null ? '–' : dec(v.toFixed(1));
+const LOW = .5, FAR = .3;          // confidence under 0.5 is drawn dashed; overhang off the image's median by over 30% is flagged
+const V = (p) => [(p[0] - result.view.ox) * result.view.s, (p[1] - result.view.oy) * result.view.s];
+const radius = () => Math.max(4, result.view.h / 120);
+const circ = (p, cls, extra = '', k = 1) => { const [x, y] = V(p); return `<circle class="${cls}" ${extra} cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(radius() * k).toFixed(1)}"></circle>`; };
+let oh = null;    // {v: [[up, down]], med, flag: Set of cathode indices}
+
+function render(d, animate = true) {
+  const gt = !!d.gt_anode, df = d.diff || { anode: { extra: [], missed: [] }, cathode: { extra: [], missed: [] } };
+  const extra = { a: new Set(df.anode.extra), c: new Set(df.cathode.extra) };
+  rows = [];
+  d.anode.forEach((p, k) => rows.push({ cls: 'a', name: T('anoda', 'anode'), p, k, c: d.anode_confidence[k], x: extra.a.has(k) }));
+  d.cathode.forEach((p, k) => rows.push({ cls: 'c', name: T('katoda', 'cathode'), p, k, c: d.cathode_confidence[k], x: extra.c.has(k) }));
+  rows.sort((a, b) => a.p[1] - b.p[1]);
+  const low = (r) => r.c == null || r.c < LOW;
+
+  $('empty').hidden = true; $('pan').hidden = false;
+  Z.w = d.view.w; Z.h = d.view.h;
+  $('stage2').hidden = !gt; $('stages').classList.toggle('two', gt);
+  for (const [im, sv] of [['vimg', 'vsvg'], ['vimg2', 'vsvg2']]) {
+    const img = $(im); img.width = Z.w; img.height = Z.h; img.src = 'data:image/png;base64,' + d.view_png;
+    $(sv).setAttribute('viewBox', `0 0 ${Z.w} ${Z.h}`); $(sv).setAttribute('width', Z.w); $(sv).setAttribute('height', Z.h);
+  }
+  const missed = [...df.anode.missed, ...df.cathode.missed];
+  $('vsvg').innerHTML = '<g class="ohl" id="ohl"></g>'
+    + rows.filter((r) => r.x).map((r) => circ(r.p, 'ring under', '', 1.9) + circ(r.p, 'ring', '', 1.9)).join('')
+    + missed.map((p) => circ(p, 'ring under', '', 1.9) + circ(p, 'ring miss', '', 1.9)).join('')
+    + rows.map((r, i) => circ(r.p, `pt ${r.cls}${low(r) ? ' low' : ''}`, `data-i="${i}" data-k="${r.cls}${r.k}"`)).join('');
+  if (gt) {
+    $('vsvg2').innerHTML = missed.map((p) => circ(p, 'ring under', '', 1.9) + circ(p, 'ring miss', '', 1.9)).join('')
+      + [...d.gt_anode.map((p) => circ(p, 'pt a')), ...d.gt_cathode.map((p) => circ(p, 'pt c'))].join('');
+    $('tagg').innerHTML = T(`<b>Label</b> ${d.gt_counts.anode} anoda, ${d.gt_counts.cathode} katoda`, `<b>Label</b> ${d.gt_counts.anode} anodes, ${d.gt_counts.cathode} cathodes`);
+  }
+  const nx = extra.a.size + extra.c.size;
+  $('tagp').hidden = false;
+  $('tagp').innerHTML = T(`<b>Prediksi</b> ${d.counts.anode} anoda, ${d.counts.cathode} katoda`, `<b>Prediction</b> ${d.counts.anode} anodes, ${d.counts.cathode} cathodes`)
+    + (gt ? `<small>${nx || missed.length ? T(`${nx} berlebih, ${missed.length} terlewat dibanding label`, `${nx} extra, ${missed.length} missed against the label`) : T('Semua plate cocok dengan label', 'Every plate matches the label')}</small>` : '');
+  $('legend').classList.add('more'); $('legend').querySelector('.gtonly').style.display = gt ? '' : 'none';
+  fit();
+  const src = 'APGCC';
+  $('note').innerHTML = T(`Posisi dari ${src}, ${dec(d.seconds.toFixed(2))} detik. `, `Positions from ${src}, ${dec(d.seconds.toFixed(2))} seconds. `) + I18N.server(d.note)
+    + (gt ? T(' Kanan: label PBD5K pada citra yang sama; zoom dan geser ikut bersamaan.', ' Right: the PBD5K label on the same image; zoom and pan move together.') : '')
+    + (d.precomputed ? T(' Hasil contoh ini dihitung sebelumnya dengan model yang sama dan disimpan di situs.', ' This sample result was computed beforehand with the same model and stored on the site.') : '');
+
+  $('tep').innerHTML = rows.map((r, i) => `<tr data-i="${i}"><td>${i + 1}</td><td><span class="dot ${r.cls}"></span>${r.name}${r.x ? `<span class="flag hot">${T('berlebih', 'extra')}</span>` : ''}</td><td class="n">${f1(r.p[0])}</td><td class="n">${f1(r.p[1])}</td><td class="n">${r.c == null ? T('disisipkan', 'inserted') : dec(r.c.toFixed(2))}${r.c != null && r.c < LOW ? `<span class="flag">${T('rendah', 'low')}</span>` : ''}</td></tr>`).join('');
+  overhang(d);
+  labels(d); steps(d); model(d);
+  ['dlcsv', 'dljson', 'dlpng', 'zin', 'zfit'].forEach((i) => $(i).disabled = false); applyZ();
+  if (animate) reveal(d); else { $('na').textContent = d.counts.anode; $('nc').textContent = d.counts.cathode; }
+}
+
+// one reveal per result: a sweep runs down each pane and every point appears as the sweep passes it
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function reveal(d) {
+  const H = $('stage').clientHeight, T = 900;
+  if (!still.matches) {
+    for (const sv of ['vsvg', 'vsvg2']) $(sv).querySelectorAll('.pt').forEach((c) => {
+      const sy = Z.y + (+c.getAttribute('cy')) * Z.z;
+      c.style.setProperty('--d', `${Math.round(Math.min(Math.max(sy / H, 0), 1) * T * .92)}ms`); c.classList.add('rv');
+    });
+    for (const id of ['sweep', 'sweep2']) { const e = $(id); e.style.setProperty('--h', `${H}px`); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+    setTimeout(() => document.querySelectorAll('.pt.rv').forEach((c) => c.classList.remove('rv')), T + 500);
+  }
+  for (const [id, n] of [['na', d.counts.anode], ['nc', d.counts.cathode]]) {
+    if (still.matches) { $(id).textContent = n; continue; }
+    const t0 = performance.now();
+    const step = (t) => { const k = Math.min((t - t0) / T, 1); $(id).textContent = Math.round(n * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+}
+
+function overhang(d) {
+  const o = d.overhang;
+  if (o.status !== 'dihitung') {
+    oh = null; $('ohtop').hidden = true;
+    $('status').innerHTML = T(`<i>Overhang</i> tidak dapat dihitung: ${o.reason}.`, `<i>Overhang</i> cannot be computed: ${I18N.server(o.reason)}.`);
+    $('toh').innerHTML = `<tr><td colspan="3" class="tempty">${T('Tidak dapat dihitung.', 'Cannot be computed.')}</td></tr>`; return;
+  }
+  const v = o.left_right_px, all = v.flat().sort((a, b) => a - b), med = all[Math.floor(all.length / 2)];
+  const flag = new Set(v.map((x, j) => (Math.abs(x[0] - med) > FAR * med || Math.abs(x[1] - med) > FAR * med) ? j : -1).filter((j) => j >= 0));
+  let jmin = 0; v.forEach((x, j) => { if (Math.min(...x) < Math.min(...v[jmin])) jmin = j; });
+  oh = { v, med, flag };
+  $('ohtop').hidden = false;
+  $('ohmin').textContent = f1(Math.min(...v[jmin])); $('ohmed').textContent = f1(med); $('ohmax').textContent = f1(all[all.length - 1]);
+  $('ohminw').innerHTML = T(`Terkecil, <button class="linkbtn" data-j="${jmin}">katoda ke-${jmin + 1}</button>`, `Smallest, <button class="linkbtn" data-j="${jmin}">cathode ${jmin + 1}</button>`);
+  $('status').innerHTML = T(`<i>Overhang</i> dihitung untuk ${v.length} katoda.`, `<i>Overhang</i> computed for ${v.length} cathodes.`)
+    + (flag.size ? T(` ${flag.size} katoda jauh dari median (lebih dari 30%) dan ditandai periksa.`, ` ${flag.size} cathodes are far from the median (more than 30%) and flagged for checking.`) : T(' Semua dekat dengan median.', ' All are close to the median.'));
+  $('toh').innerHTML = v.map((x, j) => `<tr data-j="${j}"><td>${j + 1}${flag.has(j) ? `<span class="flag hot">${T('periksa', 'check')}</span>` : ''}</td><td class="n">${f1(x[0])}</td><td class="n">${f1(x[1])}</td></tr>`).join('');
+  chart();
+}
+
+// a small dot plot: one column per cathode, filled dot = to the anode above, ring = to the anode below
+function chart(hj = -1) {
+  if (!oh) return;
+  const svg = $('ohchart'), W = svg.clientWidth || 360, H = svg.clientHeight || 112, L = 30, R = 8, TOP = 10, B = 20, n = oh.v.length;
+  const top = Math.max(...oh.v.flat()) * 1.12, x = (j) => L + (n === 1 ? .5 : j / (n - 1)) * (W - L - R), y = (p) => TOP + (1 - p / top) * (H - TOP - B);
+  const step = (W - L - R) / Math.max(n - 1, 1);
+  const ticks = [0, top / 2, top].map((p) => `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}"></line><text x="${L - 6}" y="${y(p) + 3.5}" text-anchor="end">${Math.round(p)}</text>`).join('');
+  let g = `${ticks}<text x="${L}" y="${H - 4}">1</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${T(`katoda ke-${n}`, `cathode ${n}`)}</text>`;
+  if (hj >= 0) g += `<rect class="hl" x="${x(hj) - step / 2}" y="${TOP}" width="${step}" height="${H - TOP - B}"></rect>`;
+  g += `<line class="med" x1="${L}" x2="${W - R}" y1="${y(oh.med)}" y2="${y(oh.med)}"></line>`;
+  const dot = Math.min(3, Math.max(1.6, step / 3));
+  oh.v.forEach((v, j) => {
+    g += `<circle class="up" cx="${x(j)}" cy="${y(v[0])}" r="${dot}"></circle><circle class="dn" cx="${x(j)}" cy="${y(v[1])}" r="${dot}"></circle>`;
+    if (oh.flag.has(j)) {
+      const m = Math.min(...v);
+      g += `<circle class="fl" cx="${x(j)}" cy="${y(m)}" r="${dot + 4}"></circle><text class="fltx" x="${x(j) + (j > n * .7 ? -(dot + 7) : dot + 7)}" y="${y(m) + 4}" text-anchor="${j > n * .7 ? 'end' : 'start'}">${T(`ke-${j + 1}`, `${j + 1}`)}</text>`;
+    }
+  });
+  for (let j = 0; j < n; j++) g += `<rect data-j="${j}" x="${x(j) - step / 2}" y="${TOP}" width="${step}" height="${H - TOP - B}" fill="transparent"></rect>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
+}
+addEventListener('resize', () => chart());
+
+// cathode j of the overhang table: light it and its two anodes, draw the two overhang lines, optionally zoom there
+function ohLight(j, on) {
+  document.querySelectorAll('#toh tr.on').forEach((e) => e.classList.remove('on'));
+  document.querySelectorAll('#vsvg .pt.on, #lbl text.on').forEach((e) => e.classList.remove('on'));
+  $('ohl').innerHTML = '';
+  if ((!on || j == null) && cur >= 0 && oh) { on = true; j = cur; }      // fall back to the cathode being stepped through
+  if (!on || j == null || !oh) { chart(); return; }
+  j = +j;
+  const c = result.cathode[j], a0 = result.anode[j], a1 = result.anode[j + 1];
+  const [cx, cy] = V(c), [x0, y0] = V(a0), [x1, y1] = V(a1);
+  const seg = (cls) => `<line class="${cls}" x1="${cx}" y1="${cy}" x2="${x0}" y2="${y0}"></line><line class="${cls}" x1="${cx}" y1="${cy}" x2="${x1}" y2="${y1}"></line>`;
+  $('ohl').innerHTML = seg('under') + seg('');
+  document.querySelectorAll(`#vsvg .pt[data-k="c${j}"], #vsvg .pt[data-k="a${j}"], #vsvg .pt[data-k="a${j + 1}"]`).forEach((e) => e.classList.add('on'));
+  document.querySelector(`#toh tr[data-j="${j}"]`)?.classList.add('on');
+  document.querySelector(`#lbl text[data-j="${j}"]`)?.classList.add('on');
+  chart(j);
+}
+// zoom so the cathode and both of its anodes fill most of the pane
+const ohGo = (j) => {
+  if ($('poh').hidden) document.querySelector('.ptabs button[data-pane="poh"]').click();
+  ohLight(j, true); j = +j;
+  const pts = [result.cathode[j], result.anode[j], result.anode[j + 1]].map(V), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const st = $('stage').getBoundingClientRect(), pad = 4 * radius(), right = $('lbl')?.dataset.right !== '0';
+  let lo = Math.min(...xs) - pad, hi = Math.max(...xs) + pad, k = 1;
+  const h = Math.max(...ys) - Math.min(...ys) + 2 * pad;
+  for (let it = 0; it < 3; it++) {      // leave about 80 screen px beside the cathode for its number and value
+    const room = 80 / (Z.min * k), a = right ? lo : lo - room, b = right ? hi + room : hi;
+    k = Math.min(Math.max(Math.min(st.width / (b - a), st.height / h) * .9 / Z.min, 1), 12);
+    if (it === 2) zoomTo((a + b) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, k);
+  }
+};
+$('toh').addEventListener('pointerover', (e) => { const tr = e.target.closest('tr[data-j]'); if (tr) ohLight(tr.dataset.j, true); });
+$('toh').addEventListener('pointerleave', () => ohLight(null, false));
+$('toh').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-j]'); if (tr) ohGo(tr.dataset.j); });
+$('ohchart').addEventListener('pointermove', (e) => {
+  const j = e.target.dataset?.j; if (j == null) return;
+  ohLight(j, true);
+  const tr = document.querySelector(`#toh tr[data-j="${j}"]`), box = tr?.closest('.tbl');
+  if (tr && box) box.scrollTo({ top: tr.offsetTop - box.clientHeight / 2 });
+});
+$('ohchart').addEventListener('pointerleave', () => ohLight(null, false));
+$('ohchart').addEventListener('click', (e) => { const j = e.target.dataset?.j; if (j != null) ohGo(j); });
+document.addEventListener('click', (e) => { const b = e.target.closest('.linkbtn[data-j]'); if (b) ohGo(b.dataset.j); });
+
+// cathode numbers (and the smaller of its two overhangs) beside each cathode, on the side away from the anodes
+function labels(d) {
+  const old = document.getElementById('lbl'); if (old) old.remove();
+  if (!d.cathode.length) return;
+  const med = (a) => { const s = a.map((p) => p[0]).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+  const right = !d.anode.length || med(d.anode) < med(d.cathode), off = radius() * 1.9;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'lbl'; g.setAttribute('class', 'lbl');
+  const ys = d.cathode.map((c) => V(c)[1]).sort((a, b) => a - b), gaps = ys.slice(1).map((y, i) => y - ys[i]).sort((a, b) => a - b);
+  g.dataset.gap = gaps.length ? gaps[Math.floor(gaps.length * .2)] : 99;      // a low percentile: the tightest common spacing
+  g.dataset.right = right ? '1' : '0';
+  g.innerHTML = d.cathode.map((c, j) => {
+    const [x, y] = V(c), v = oh ? Math.min(...oh.v[j]) : null, hot = oh && oh.flag.has(j);
+    return `<text data-j="${j}" class="${hot ? 'hot' : ''}" x="${(x + (right ? off : -off)).toFixed(1)}" y="${y.toFixed(1)}" dy=".35em" text-anchor="${right ? 'start' : 'end'}">${j + 1}${v == null ? '' : `<tspan class="v" dx=".45em">${f1(v)}</tspan>`}</text>`;
+  }).join('');
+  $('vsvg').append(g);
+}
+
+// stepping: ‹ › walk the cathodes in order; "Periksa" jumps between flagged cathodes; "Beda label" between label differences
+let cur = -1, flagAt = -1, diffAt = -1, diffs = [];
+function steps(d) {
+  cur = flagAt = diffAt = -1;
+  const n = d.cathode.length;
+  $('stepctl').hidden = !n;
+  const nf = oh ? oh.flag.size : 0;
+  $('sflag').textContent = `${T('Periksa', 'Check')} (${nf})`; $('sflag').disabled = !nf; $('sflag').hidden = !oh;
+  diffs = [];
+  if (d.diff) {
+    d.diff.anode.extra.forEach((i) => diffs.push(d.anode[i])); d.diff.cathode.extra.forEach((i) => diffs.push(d.cathode[i]));
+    diffs.push(...d.diff.anode.missed, ...d.diff.cathode.missed);
+    diffs.sort((a, b) => a[1] - b[1]);
+  }
+  $('sdiff').hidden = !d.diff; $('sdiff').textContent = `${T('Beda label', 'Label diff')} (${diffs.length})`; $('sdiff').disabled = !diffs.length;
+  paintStep();
+}
+function paintStep() {
+  const n = result ? result.cathode.length : 0;
+  $('spos').textContent = cur < 0 ? `${T('Katoda', 'Cathode')} – / ${n}` : `${T('Katoda', 'Cathode')} ${cur + 1} / ${n}`;
+  $('sprev').disabled = cur <= 0; $('snext').disabled = cur >= n - 1;
+  document.querySelectorAll('#lbl text.cur').forEach((t) => t.classList.remove('cur'));
+  if (cur >= 0) document.querySelector(`#lbl text[data-j="${cur}"]`)?.classList.add('cur');
+}
+function stepTo(j) {
+  const n = result.cathode.length; if (!n) return;
+  cur = Math.min(Math.max(j, 0), n - 1);
+  if (oh) {
+    ohGo(cur);
+    const tr = document.querySelector(`#toh tr[data-j="${cur}"]`), box = tr?.closest('.tbl');
+    if (tr && box) box.scrollTo({ top: tr.offsetTop - box.clientHeight / 2 });
+  } else {
+    document.querySelectorAll('#vsvg .pt.on').forEach((e) => e.classList.remove('on'));
+    document.querySelector(`#vsvg .pt[data-k="c${cur}"]`)?.classList.add('on');
+    const [x, y] = V(result.cathode[cur]); zoomTo(x, y, 5);
+  }
+  paintStep();
+}
+$('sprev').onclick = () => stepTo(cur < 0 ? 0 : cur - 1);
+$('snext').onclick = () => stepTo(cur + 1);
+$('sflag').onclick = () => { const f = [...oh.flag].sort((a, b) => a - b); flagAt = (flagAt + 1) % f.length; stepTo(f[flagAt]); };
+$('sdiff').onclick = () => { diffAt = (diffAt + 1) % diffs.length; const [x, y] = V(diffs[diffAt]); zoomTo(x, y, 6); };
+addEventListener('keydown', (e) => {
+  if (!result || $('infer').hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); $('snext').click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); $('sprev').click(); }
+});
+
+// model details: what produced this result
+function model(d) {
+  const m = info?.model; if (!m) return;
+  const pp = m.postproc, n2 = (v) => dec(String(v));
+  const rows = [
+    ['Model', 'APGCC, VGG16-BN'], [T('Bobot', 'Weights'), `epoch ${m.apgcc_epoch}`],
+    ['Input', m.input.replace('x', ' × ') + ' px'], ['Threshold', n2(pp.ta)],
+    [T('Radius NMS', 'NMS radius'), `${n2(pp.ra)} / ${n2(pp.rc)} × ${T('jarak', 'spacing')}`],
+    [T('Waktu', 'Time'), `${dec(d.seconds.toFixed(2))} ${T('detik', 's')}`],
+  ];
+  $('mdldl').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+// a point and its endpoint row light up together
+function light(i, on) {
+  if (i === '' || i == null) return;
+  document.querySelectorAll(`.pt[data-i="${i}"], #tep tr[data-i="${i}"]`).forEach((e) => e.classList.toggle('on', on));
+}
+$('vsvg').addEventListener('pointerover', (e) => {
+  if (e.target.dataset.i === undefined) return;
+  light(e.target.dataset.i, true);
+  // bring the row into view inside its own scroll box only (scrollIntoView would move the whole page under the cursor)
+  const tr = document.querySelector(`#tep tr[data-i="${e.target.dataset.i}"]`), box = tr?.closest('.tbl');
+  if (tr && box) { const top = tr.offsetTop - box.clientHeight / 2; box.scrollTo({ top, behavior: 'smooth' }); }
+});
+$('vsvg').addEventListener('pointerout', (e) => { light(e.target.dataset.i, false); $('tip').hidden = true; });
+
+// tooltip on a prediction point: class, coordinates, confidence, and whether the label disagrees
+$('vsvg').addEventListener('pointermove', (e) => {
+  const i = e.target.dataset?.i; if (i === undefined || i === '') { $('tip').hidden = true; return; }
+  const r = rows[+i], st = $('stage').getBoundingClientRect(), tip = $('tip');
+  const Name = r.name[0].toUpperCase() + r.name.slice(1);
+  tip.innerHTML = `<b>${T(`${Name} ke-${r.k + 1}`, `${Name} ${r.k + 1}`)}</b><br>x ${f1(r.p[0])}, y ${f1(r.p[1])}<br><i>Confidence</i> ${r.c == null ? T('tidak ada (disisipkan)', 'none (inserted)') : dec(r.c.toFixed(2))}${r.x ? T('<br>Berlebih: tidak ada di label', '<br>Extra: not in the label') : ''}`;
+  tip.hidden = false;
+  const left = e.clientX - st.left, flip = left > st.width - 220;
+  tip.style.left = `${left}px`; tip.style.top = `${e.clientY - st.top}px`;
+  tip.style.transform = flip ? 'translate(calc(-100% - 14px), -50%)' : 'translate(14px, -50%)';
+});
+$('tep').addEventListener('pointerover', (e) => { const tr = e.target.closest('tr'); if (tr) light(tr.dataset.i, true); });
+$('tep').addEventListener('pointerout', (e) => { const tr = e.target.closest('tr'); if (tr) light(tr.dataset.i, false); });
+
+// downloads
+function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
+const stem = () => result.name.replace(/\.[^.]+$/, '');
+$('dlcsv').onclick = () => {
+  let s = 'class,x,y,confidence\n';
+  result.anode.forEach((p, i) => s += `anode,${p[0]},${p[1]},${result.anode_confidence[i] ?? ''}\n`);
+  result.cathode.forEach((p, i) => s += `cathode,${p[0]},${p[1]},${result.cathode_confidence[i] ?? ''}\n`);
+  save(new Blob([s], { type: 'text/csv' }), stem() + T('-prediksi', '-prediction') + '.csv');
+};
+$('dljson').onclick = () => { const { annotated_png, gt_png, view_png, ...r } = result; r.model = info.model; save(new Blob([JSON.stringify(r, null, 1)], { type: 'application/json' }), stem() + T('-prediksi', '-prediction') + '.json'); };
+$('dlpng').onclick = () => fetch('data:image/png;base64,' + result.annotated_png).then((r) => r.blob()).then((b) => save(b, stem() + T('-beranotasi', '-annotated') + '.png'));
+</script>
+</body>
+</html>
