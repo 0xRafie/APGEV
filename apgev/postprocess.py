@@ -1,26 +1,4 @@
-"""Post-processing: from APGCC point proposals to one endpoint chain per class.
-
-Every step works on one image. The steps, in order:
-
-1. Confidence filtering and class-wise distance-NMS. The NMS radius is a
-   multiple of the plate pitch read off the detections themselves.
-2. Hybrid decode. A global chain decode (dynamic programming over candidates
-   sorted by y) and a local repair (merge near-duplicates, fill gaps of whole
-   pitches, then nudge the counts towards anode = cathode + 1) both run, and the
-   one that explains the detections better is kept.
-3. Count gate. When the counting head's estimate is close to an integer, the
-   chain length closest to it is chosen among variants within +-2 plates.
-4. Minimal decode. The chain length from step 3 is kept, but the points are
-   taken from the NMS candidates again, inserting into the widest gaps or
-   dropping the tightest neighbours only as needed.
-5. Head veto. A chain still more than 2.5 plates away from the counting head is
-   rebuilt at the head's count.
-6. Gap swap (cathode only). A gap wider than 1.6 pitch next to a pair closer
-   than 0.6 pitch is one plate detected twice and its neighbour missed: drop the
-   weaker point of the pair and insert the midpoint of the gap.
-
-All thresholds and radii were chosen on the 450-image validation split.
-"""
+"""Post-processing: from APGCC point proposals to one endpoint chain per class."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -39,18 +17,16 @@ class PostprocessConfig:
 
 DEFAULT = PostprocessConfig()
 
-CANDIDATE_FLOOR = 0.02 - 1e-6   # lowest threshold of the validation grid
-PRE_NMS_RADIUS = 2.0     # px; a first, conservative NMS that only feeds the pitch estimate
-FALLBACK_RADIUS = 8.0     # px; used when the pitch cannot be estimated
-FALLBACK_PITCH = 25.0     # px
+CANDIDATE_FLOOR = 0.02 - 1e-6
+PRE_NMS_RADIUS = 2.0
+FALLBACK_RADIUS = 8.0
+FALLBACK_PITCH = 25.0
 
-# local repair
-REPAIR_MIN_POINTS = 5     # below this there is not enough signal to fit a pitch
-MERGE_FRAC = 0.5          # gaps below this fraction of a pitch are duplicates
-INSERT_TOL = 0.35         # a gap must sit this close to a whole number of pitches
+REPAIR_MIN_POINTS = 5
+MERGE_FRAC = 0.5
+INSERT_TOL = 0.35
 MAX_INSERT = 20
 
-# global chain decode
 DECODE_MIN_POINTS = 6
 LARGE = 1e9
 W_SKIP, W_PITCH = 2.0, 12.0
@@ -79,7 +55,6 @@ def distance_nms(points, scores, radius):
 
 
 def estimate_pitch(y):
-    """Median spacing of the gaps that already look like a single step."""
     d = np.diff(np.sort(y))
     d = d[d > 0]
     if len(d) < 2:
@@ -100,8 +75,6 @@ def pitch_of(points):
     return estimate_pitch(np.sort(np.asarray(points, float).reshape(-1, 2)[:, 1]))
 
 
-# --- step 1 ------------------------------------------------------------------
-
 def filter_and_nms(points, scores, threshold, radius_frac):
     keep = scores > threshold
     p, s = points[keep], scores[keep]
@@ -115,10 +88,7 @@ def filter_and_nms(points, scores, threshold, radius_frac):
     return p.reshape(-1, 2)
 
 
-# --- step 2: local repair -----------------------------------------------------
-
 def periodic_repair(points):
-    """Merge points closer than half a pitch, fill gaps of whole pitches."""
     pts = np.asarray(points, float).reshape(-1, 2)
     if len(pts) < REPAIR_MIN_POINTS:
         return pts
@@ -157,7 +127,6 @@ def _fill_largest_gap(pts):
 
 
 def _drop_tightest(pts):
-    """Drop a point only if it sits inside a gap well under one pitch."""
     if len(pts) < REPAIR_MIN_POINTS:
         return pts
     pts = pts[np.argsort(pts[:, 1])]
@@ -170,7 +139,6 @@ def _drop_tightest(pts):
 
 
 def balance_counts(a, c):
-    """Nudge the two chains towards anode = cathode + 1, at most three steps."""
     a = np.asarray(a, float).reshape(-1, 2)
     c = np.asarray(c, float).reshape(-1, 2)
     if len(a) < REPAIR_MIN_POINTS or len(c) < REPAIR_MIN_POINTS:
@@ -201,10 +169,7 @@ def local_repair(a, c):
     return balance_counts(periodic_repair(a), periodic_repair(c))
 
 
-# --- step 2: global chain decode ------------------------------------------------
-
 def _step_cost(dy, pitch):
-    """Cost of a step of dy when the spacing is pitch, and the plates it skips."""
     if dy <= 0:
         return None
     k = dy / pitch
@@ -226,7 +191,7 @@ def decode_chain(points, pitch, force_n=None):
         return p
     p = p[np.argsort(p[:, 1])]
     n = len(p)
-    reward = W_SKIP * 2.0              # every candidate counts as fully trusted
+    reward = W_SKIP * 2.0
     m_max = n * MAX_JUMP + 1 if force_n is None else max(force_n, n) + 2
     dp = np.full((n, m_max + 1), LARGE)
     back = np.full((n, m_max + 1), -1, int)
@@ -277,7 +242,6 @@ def decode_chain(points, pitch, force_n=None):
 
 
 def decode_pair(anode, cathode, pitch_a, pitch_c):
-    """Decode both chains, then enforce anode = cathode + 1 across them."""
     a = decode_chain(anode, pitch_a)
     c = decode_chain(cathode, pitch_c)
     if len(a) == len(c) + 1:
@@ -298,7 +262,6 @@ def decode_pair(anode, cathode, pitch_a, pitch_c):
 
 
 def _coverage(out_pts, in_pts, tolerance=3.0):
-    """Fraction of the input detections that some output point still explains."""
     m = np.asarray(in_pts, float).reshape(-1, 2)
     k = np.asarray(out_pts, float).reshape(-1, 2)
     if not len(m):
@@ -310,7 +273,6 @@ def _coverage(out_pts, in_pts, tolerance=3.0):
 
 
 def _quality(a, c, in_a, in_c):
-    """Lower is better: count relation, regularity of each chain, coverage."""
     score = 0.0 if len(a) == len(c) + 1 else 1.0
     for q in (a, c):
         if len(q) < 4:
@@ -335,10 +297,7 @@ def hybrid_decode(anode, cathode):
     return a2, c2
 
 
-# --- step 3: count gate --------------------------------------------------------
-
 def length_variants(a_in, c_in, a0, c0, pitch_a, pitch_c, dn=(-2, -1, 0, 1, 2)):
-    """Chains with the length shifted by dn, keeping anode = cathode + 1."""
     options = {0: (a0, c0)}
     if not pitch_a or not pitch_c:
         return options
@@ -364,10 +323,7 @@ def count_gate(raw_a, raw_c, a, c, n_head, limit):
     return options[k]
 
 
-# --- step 4: minimal decode --------------------------------------------------------
-
 def _insert(p, k, pitch):
-    """Add k points to the gap that most exceeds one pitch."""
     p = p[np.argsort(p[:, 1])]
     for _ in range(k):
         if len(p) < 2:
@@ -383,7 +339,6 @@ def _insert(p, k, pitch):
 
 
 def _drop(p, k):
-    """Remove k points from the tightest pairs, the one farther from the chain's median x."""
     p = p[np.argsort(p[:, 1])]
     for _ in range(k):
         if len(p) <= 2:
@@ -400,14 +355,11 @@ def _drop(p, k):
 
 
 def minimal(raw, length, pitch):
-    """Change the number of points in raw to length, touching as few as possible."""
     p = np.asarray(raw, float).reshape(-1, 2)
     if len(p) == length or length <= 0 or not pitch or pitch <= 0:
         return p
     return _insert(p, length - len(p), pitch) if length > len(p) else _drop(p, len(p) - length)
 
-
-# --- steps 5 and 6 -----------------------------------------------------------------
 
 def head_veto(chain, raw, n, d):
     if abs(len(chain) - n) <= d:
@@ -433,8 +385,6 @@ def gap_swap(p, cand, cand_s, big=1.6, small=0.6, max_iter=3):
     return p
 
 
-# --- the whole chain -------------------------------------------------------------------
-
 def postprocess(neg_p, neg_s, pos_p, pos_s, n_head, cfg: PostprocessConfig = DEFAULT):
     """Anode (neg) and cathode (pos) proposals of one image -> two endpoint chains.
 
@@ -445,7 +395,7 @@ def postprocess(neg_p, neg_s, pos_p, pos_s, n_head, cfg: PostprocessConfig = DEF
     neg_p = np.asarray(neg_p, float).reshape(-1, 2)
     pos_p = np.asarray(pos_p, float).reshape(-1, 2)
     neg_s, pos_s = np.asarray(neg_s, float), np.asarray(pos_s, float)
-    keep = pos_s > CANDIDATE_FLOOR            # the gap swap looks at candidates above this
+    keep = pos_s > CANDIDATE_FLOOR
     pos_p, pos_s = pos_p[keep], pos_s[keep]
     raw_a = filter_and_nms(neg_p, neg_s, cfg.threshold[0], cfg.radius[0])
     raw_c = filter_and_nms(pos_p, pos_s, cfg.threshold[1], cfg.radius[1])

@@ -49,37 +49,22 @@ class HungarianMatcher_Crowd(nn.Module):
             For each batch element, it holds:
                 len(index_i) = len(index_j) = min(num_queries, num_target_points)
         """
-        bs, num_queries = outputs["pred_logits"].shape[:2] # num_queries = H/8*W/8*lines*row = feature_map*sample_points
+        bs, num_queries = outputs["pred_logits"].shape[:2]
 
-        # We flatten to compute the cost matrices in a batch
-        out_prob = outputs["pred_logits"].flatten(0, 1).softmax(-1)  # [batch_size * num_queries, num_classes]
-        out_points = outputs["pred_points"].flatten(0, 1)  # [batch_size * num_queries, 2]
+        out_prob = outputs["pred_logits"].flatten(0, 1).softmax(-1)
+        out_points = outputs["pred_points"].flatten(0, 1)
 
-        # Also concat the target labels and points
-        # tgt_ids = torch.cat([v["labels"] for v in targets])
-        # tgt_idds = torch.cat([v["image_id"] for v in targets])
-        tgt_ids = torch.cat([v["labels"] for v in targets])   # torch.ones(gt.shape[0]) 
-        tgt_points = torch.cat([v["point"] for v in targets]) # coords in gt map
+        tgt_ids = torch.cat([v["labels"] for v in targets])
+        tgt_points = torch.cat([v["point"] for v in targets])
 
-        # Compute the classification cost. Contrary to the loss, we don't use the NLL,
-        # but approximate it in 1 - proba[target class].
-        # The 1 is a constant that doesn't change the matching, it can be ommitted.
-        # cost_class.size = [bs*num_queries, num_all_gt_points]
-        cost_class = -out_prob[:, tgt_ids]  # means confidence of pred, all_gt_points share same confidence.
-        # cost_calss : out_prob(32*1028, 2) -> (32*1028, len(tgt_ids))
+        cost_class = -out_prob[:, tgt_ids]
+        cost_point = torch.cdist(out_points, tgt_points, p=2)
 
-        # Compute the L2 cost between point
-        # cost_point.size = [bs*num_queries, num_all_gt_points]
-        cost_point = torch.cdist(out_points, tgt_points, p=2) 
-        # Compute the giou cost between point
+        C = self.cost_point * cost_point + self.cost_class * cost_class
 
-        # Final cost matrix, default: w_cost_point = 0.05, w_cost_class=1
-        C = self.cost_point * cost_point + self.cost_class * cost_class # compute each predict point to every gt(all batch) scores.
-
-        # split to according patch predict. only want to consider within target points scores.
         C = C.view(bs, num_queries, -1).cpu()
         sizes = [len(v["point"]) for v in targets]
-        indices = [linear_sum_assignment(c[i]) for i, c in enumerate(C.split(sizes, -1))]  # linear_sum_assignment find the best match.
+        indices = [linear_sum_assignment(c[i]) for i, c in enumerate(C.split(sizes, -1))]
         return [(torch.as_tensor(i, dtype=torch.int64), torch.as_tensor(j, dtype=torch.int64)) for i, j in indices]  
 
 def build_matcher_crowd(cfg):

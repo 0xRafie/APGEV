@@ -53,7 +53,6 @@ class Evaluator:
         self.an_acc.append(int(an_hit))
         self.cn_acc.append(int(cn_hit))
         self.pn_acc.append(int(an_hit and cn_hit))
-        # position metrics only count on images whose counts are right
         if an_hit:
             self.al_mae.append(_dist(neg_pre, neg_gt).mean() / (h * w))
         if cn_hit:

@@ -33,8 +33,6 @@ from torch.utils.data import Dataset
 ANODE, CATHODE = 1, 2
 GROUPS = ("regular", "difficult", "tough")
 
-# PBD5K attribute vocabulary, most specific first ("fork" is also inside
-# "pole_piece_fork_interference"). The validation split is stratified by it.
 ATTRIBUTES = [
     "the_pole_piece_is_too_close_to_the_tray",
     "battery_separator_shadow_interference",
@@ -66,7 +64,7 @@ def mask_to_coords(path) -> np.ndarray:
     lab, n = ndimage.label(a)
     if n == 0:
         return np.zeros((0, 2), float)
-    c = np.array(ndimage.center_of_mass(a, lab, range(1, n + 1)))   # (row, col)
+    c = np.array(ndimage.center_of_mass(a, lab, range(1, n + 1)))
     xy = c[:, ::-1]
     return xy[np.argsort(xy[:, 1])]
 
@@ -159,9 +157,9 @@ class PBD5K(Dataset):
             "point": torch.from_numpy(points).float(),
             "labels": torch.from_numpy(labels).long(),
             "name": n,
-            "scale": torch.tensor(scale, dtype=torch.float),     # undoes the resize
-            "orig_size": torch.tensor([W, H]),                     # crop size
-            "full_size": torch.tensor([full_w, full_h]),           # frame size, the metrics' h x w
+            "scale": torch.tensor(scale, dtype=torch.float),
+            "orig_size": torch.tensor([W, H]),
+            "full_size": torch.tensor([full_w, full_h]),
             "box": torch.tensor(box),
         }
         return x, target
@@ -177,8 +175,7 @@ def to_input(img: Image.Image, input_size=(320, 896)):
 
 
 class HFlip(Dataset):
-    """Mirror image and points left to right with probability p. Plates stack
-    vertically, so a mirror keeps the anode and cathode identity."""
+    """Mirror image and points left to right with probability p."""
 
     def __init__(self, ds, p=0.5):
         self.ds, self.p = ds, p

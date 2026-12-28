@@ -7,11 +7,9 @@
 <link rel="stylesheet" href="/static/fonts/fonts.css">
 <script src="/static/config.js"></script>
 <script src="/static/i18n.js"></script>
-<script>if (window.BS_API) fetch(window.BS_API.replace(/\/$/, '') + '/api/health').catch(() => {});   // wake the API: a released model starts loading</script>
+<script>if (window.BS_API) fetch(window.BS_API.replace(/\/$/, '') + '/api/health').catch(() => {});</script>
 <script>document.documentElement.dataset.theme = localStorage.getItem('bs-theme') || 'dark';</script>
 <style>
-/* Same layout as the thesis wireframe (Gambar 3.8, tab Inferensi): input panel, annotated image, count summary,
-   endpoint table, overhang table, plus the "Tentang" tab. Look and colours follow the landing page. */
 :root{
   --black:#000; --white:#F5F5F5; --grey:#8E8E8E; --soft:#CFCFCF; --hair:rgba(255,255,255,.14); --hair-2:rgba(255,255,255,.07);
   --panel:#0A0B0D; --panel-2:#121419; --anode:#D9824A; --cathode:#7FB6D6;
@@ -33,7 +31,6 @@ button{font:inherit;color:inherit}
 .cap{font:600 11.5px/1.25 var(--font);letter-spacing:.07em;text-transform:uppercase}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* header, as on the landing page */
 .top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:40px;padding:0 24px;height:60px;flex:none;background:color-mix(in srgb,var(--black) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--hair-2)}
 .mark{font:600 20px/1 var(--font);letter-spacing:-.03em}
 .top nav{display:flex;align-items:center;gap:28px;margin-left:auto}
@@ -45,12 +42,10 @@ button{font:inherit;color:inherit}
 .lang button{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;opacity:.5;cursor:pointer;padding:0}
 .lang button:hover{opacity:.85} .lang button[aria-pressed="true"]{opacity:1}
 
-/* tabs, inside the header */
 .tabs{display:flex;gap:26px;align-self:stretch}
 .tabs button{background:none;border:0;padding:0;cursor:pointer;color:var(--grey);font-weight:500;font-size:14.5px;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button[aria-selected=true]{color:var(--white);border-bottom-color:var(--white)}
 
-/* workspace: a slim rail of inputs, the image as the canvas, the numbers in a side panel; all on one screen */
 main{flex:1;min-height:0;padding:14px 18px 18px;overflow:auto}
 #infer{height:100%}
 .work{height:100%;min-height:560px;display:grid;grid-template-columns:clamp(196px,16vw,232px) minmax(0,1fr) clamp(330px,31vw,450px);gap:14px}
@@ -69,7 +64,6 @@ main{flex:1;min-height:0;padding:14px 18px 18px;overflow:auto}
 .card h2{font:600 16px/1.2 var(--font);letter-spacing:-.01em;margin:0 0 14px}
 .card h2 i{font-style:italic;font-weight:500}
 
-/* input */
 .drop{display:grid;place-items:center;gap:2px;border:1.5px dashed var(--hair);border-radius:10px;padding:11px 8px;font-size:12.5px;text-align:center;color:var(--grey);cursor:pointer;transition:border-color .2s,color .2s}
 .drop b{color:var(--white);font-weight:600}
 .drop:hover,.drop.over{border-color:var(--white);color:var(--soft)}
@@ -88,7 +82,6 @@ main{flex:1;min-height:0;padding:14px 18px 18px;overflow:auto}
 .run svg{width:14px;height:10px}
 .err{color:var(--anode);font-size:13px;margin-top:10px}
 
-/* annotated image: always on a dark film, zoom and pan, markers drawn here so they link to the table */
 .viewer{display:flex;flex-direction:column}
 .vhead{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin-bottom:14px}
 .vhead h2{margin:0;margin-right:auto}
@@ -118,7 +111,6 @@ main{flex:1;min-height:0;padding:14px 18px 18px;overflow:auto}
 @keyframes scan{from{background-position:0 100%}to{background-position:0 -120%}}
 .note{margin:12px 0 0;font-size:13px;color:var(--grey)}
 
-/* summary */
 .nums{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:10px 36px;margin:2px 0 10px}
 .nums b{display:block;font:600 36px/1 var(--font);letter-spacing:-.04em}
 .nums .a b{color:var(--anode)} .nums .c b{color:var(--cathode)}
@@ -129,7 +121,6 @@ main{flex:1;min-height:0;padding:14px 18px 18px;overflow:auto}
 .dl button:hover:not(:disabled){border-color:var(--white);color:var(--white)}
 .dl button:disabled{opacity:.35;cursor:default}
 
-/* tables */
 .tbl{position:relative;flex:1;min-height:0;overflow:auto;margin:0 -6px;scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
 table{border-collapse:collapse;width:100%;font-size:14px}
 td{white-space:nowrap} th{line-height:1.3;vertical-align:bottom}
@@ -143,7 +134,6 @@ td .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right
 td .dot.a{background:var(--anode)} td .dot.c{background:var(--cathode)}
 .tempty{color:var(--grey);padding:14px 6px}
 
-/* markers: dashed = low confidence, white ring = differs from the label */
 .pt.low{stroke-dasharray:3 2.5}
 .ring{fill:none;stroke:#FFFFFF;stroke-width:2.2;vector-effect:non-scaling-stroke;pointer-events:none;paint-order:stroke}
 .ring.under{stroke:#05070A;stroke-width:5;opacity:.75;stroke-dasharray:none}
@@ -161,7 +151,6 @@ td .dot.a{background:var(--anode)} td .dot.c{background:var(--cathode)}
 .flag.hot{border-color:var(--white);color:var(--white)}
 .clear{margin-top:8px;font-size:13px}
 
-/* overhang */
 .ohstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 12px}
 .ohstats b{display:block;font:600 22px/1.1 var(--font);letter-spacing:-.02em}
 .ohstats span{display:block;margin-top:4px;font-size:12.5px;color:var(--grey)}
@@ -178,25 +167,21 @@ td .dot.a{background:var(--anode)} td .dot.c{background:var(--cathode)}
 .ohleg i.up{background:var(--white)} .ohleg i.dn{border:1.2px solid var(--white)}
 #toh tr{cursor:pointer}
 
-/* about */
 .about{max-width:72ch;font-size:16px;color:var(--soft)}
 .about h2{font:600 22px/1.2 var(--font);letter-spacing:-.02em;color:var(--white);margin:30px 0 10px}
 .about p{margin:0}
 
-/* cathode numbers on the film (shown once zoomed in), sized in screen pixels whatever the zoom */
 .lbl text{display:none} .lbl.show text,.lbl text.cur,.lbl text.on{display:inline}
 .lbl text{fill:#E6EBEF;stroke:#05070A;stroke-opacity:.85;paint-order:stroke;font-family:var(--font);font-weight:600;pointer-events:none}
 .lbl .v{fill:#A9B4BC;font-weight:400}
 .lbl text.hot,.lbl text.hot .v{fill:#FFFFFF}
 .lbl text.cur,.lbl text.on,.lbl text.cur .v,.lbl text.on .v{fill:#FFFFFF}
-/* step through cathodes and through the points that differ from the label */
 .stepctl{position:absolute;left:10px;bottom:10px;z-index:4;display:inline-flex;align-items:center;gap:2px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(5,7,10,.82);backdrop-filter:blur(6px);color:#E6EBEF;font-size:13px}
 .stepctl button{background:none;border:0;padding:6px 10px;cursor:pointer;color:#E6EBEF;font-size:13px;white-space:nowrap}
 .stepctl button:disabled{opacity:.35;cursor:default}
 .stepctl button:focus-visible,.zoomctl button:focus-visible{outline-offset:-3px;border-radius:999px}
 .stepctl .pos{min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
 .stepctl .sep{width:1px;align-self:stretch;margin:6px 2px;background:rgba(255,255,255,.18)}
-/* model details: the identity and configuration behind this result, as Bab 3 asks of every output */
 .mdl{border-top:1px solid var(--hair);padding:0 18px;font-size:12.5px;color:var(--soft)}
 .mdl summary{cursor:pointer;padding:9px 0;color:var(--grey);list-style:none;display:flex;justify-content:space-between}
 .mdl summary::-webkit-details-marker{display:none}
@@ -204,10 +189,8 @@ td .dot.a{background:var(--anode)} td .dot.c{background:var(--cathode)}
 .mdl dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 10px}
 .mdl dt{color:var(--grey)} .mdl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 
-/* hover tooltip on the image */
 .tip{position:absolute;z-index:3;pointer-events:none;font-size:12.5px;line-height:1.45;color:#E6EBEF;background:rgba(5,7,10,.9);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:7px 10px;white-space:nowrap;transform:translate(14px,-50%)}
 .tip b{font-weight:600}
-/* one reveal when a result arrives: a sweep runs down the film and the points appear as it passes */
 .sweep{position:absolute;left:0;right:0;top:0;height:2px;z-index:2;pointer-events:none;background:rgba(159,211,255,.9);box-shadow:0 0 18px 4px rgba(159,211,255,.45);opacity:0}
 .sweep.go{animation:sweep .9s cubic-bezier(.4,0,.2,1) both}
 @keyframes sweep{0%{opacity:1;transform:translateY(0)}92%{opacity:1}100%{opacity:0;transform:translateY(var(--h))}}
@@ -222,7 +205,6 @@ td .dot.a{background:var(--anode)} td .dot.c{background:var(--cathode)}
   .top{gap:0 16px;padding:10px 14px 0;flex-wrap:wrap;height:auto} .top nav{gap:16px}
   .top .tabs{order:3;width:100%;height:42px;margin-top:6px}
 }
-/* short screens (720-800 px projectors, 125% zoom): the side panel tightens so the overhang table keeps rows */
 @media (min-width:901px) and (max-height:820px){
   .side .sum{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;padding:12px 16px}
   .nums{gap:4px 18px;margin:0} .nums b{font-size:28px} .nums span{margin-top:4px;font-size:10.5px}
@@ -329,34 +311,28 @@ td .dot.a{background:var(--anode)} td .dot.c{background:var(--cathode)}
 <div id="about" hidden><div class="about" id="aboutbody"></div></div>
 </main>
 <script>
-I18N.apply();      // the page script runs before DOMContentLoaded, so swap the static text first
+I18N.apply();
 const $ = (id) => document.getElementById(id);
-const dec = (s) => I18N.lang === 'en' ? s : s.replace('.', ',');      // decimal comma in Indonesian only
-const API = (window.BS_API || '').replace(/\/$/, '');      // '' locally; the Cloud Run URL on the public site
+const dec = (s) => I18N.lang === 'en' ? s : s.replace('.', ',');
+const API = (window.BS_API || '').replace(/\/$/, '');
 let pick = null, result = null, info = null, rows = [];
 
-// theme, shared with the landing page
 const root = document.documentElement, tg = $('theme-toggle');
 const paintToggle = () => { const light = root.dataset.theme === 'light'; tg.setAttribute('aria-pressed', light); tg.querySelector('span').textContent = light ? T('Gelap', 'Dark') : T('Terang', 'Light'); };
 paintToggle();
 tg.onclick = () => { root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'; localStorage.setItem('bs-theme', root.dataset.theme); paintToggle(); };
 
-// tabs
 document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', x === b));
   $('infer').hidden = b.dataset.tab !== 'infer'; $('about').hidden = b.dataset.tab !== 'about';
 });
 
-// side panel tabs: overhang (default) and endpoint
 document.querySelectorAll('.ptabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('.ptabs button').forEach((x) => x.setAttribute('aria-selected', x === b));
   for (const id of ['poh', 'pep']) $(id).hidden = id !== b.dataset.pane;
   if (b.dataset.pane === 'poh') chart();
 });
 
-// samples and the about text
-// The 8 samples ship with the site as static files (web/tools/export_samples.py), so they work without the API;
-// only an uploaded image needs the detection server. Without the static set (local runs) the API serves them.
 const SAMPLES = window.BS_SAMPLES || '', STATIC = !!SAMPLES;
 fetch(STATIC ? `${SAMPLES}/info.json` : `${API}/api/info`).then((r) => r.json())
   .then((d) => {
@@ -368,13 +344,11 @@ fetch(STATIC ? `${SAMPLES}/info.json` : `${API}/api/info`).then((r) => r.json())
     b.onclick = () => choose({ sample: s.id, s }, sampleText(s), b); $('thumbs').append(b);
   });
   about(d.model);
-  // open on a finished example, so the page never greets a visitor with empty tables
   const first = $('thumbs').querySelector('button'); if (first) { first.click(); $('run').click(); }
 }).catch(() => { $('chosen').textContent = T('Server deteksi belum bisa dihubungi. Muat ulang halaman sebentar lagi.', 'The detection server cannot be reached yet. Reload the page in a moment.'); });
 const sampleAria = (s) => T(`${s.label}, label ${s.gt[0]} anoda dan ${s.gt[1]} katoda`, `${s.label}, label ${s.gt[0]} anodes and ${s.gt[1]} cathodes`);
 const sampleText = (s) => T(`${s.label}. Label: ${s.gt[0]} anoda, ${s.gt[1]} katoda.`, `${s.label}. Label: ${s.gt[0]} anodes, ${s.gt[1]} cathodes.`);
 
-// language switch (web/static/i18n.js swaps the static text): rewrite everything this script wrote
 addEventListener('langchange', () => {
   paintToggle();
   document.querySelectorAll('#thumbs button').forEach((b) => b.__sample && b.setAttribute('aria-label', sampleAria(b.__sample)));
@@ -404,7 +378,6 @@ function aboutEn(m) {
 <h2>Model and configuration</h2><p>APGCC (VGG16-BN) with a <i>counting head</i>, weights from epoch ${m.apgcc_epoch}, sets the count and the point positions. The model was retrained on all 3,000 PBD5K training images. The crop is resized to ${m.input} pixels (width × height), <i>threshold</i> ${m.postproc.ta}, and class-wise <i>distance-NMS</i> with a radius of ${m.postproc.ra} (anode) and ${m.postproc.rc} (cathode) times the plate spacing. The application calls the same inference function as the test-set evaluation script.</p>`;
 }
 
-// input: a sample runs as is; an uploaded image is shown first so a box can be drawn around the plate tips
 let mode = null, areaURL = null;
 $('drop').onclick = () => $('file').click();
 $('drop').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') $('file').click(); };
@@ -446,14 +419,12 @@ function leaveArea() { mode = null; $('stage').classList.remove('areamode'); }
 const toImg = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - Z.x) / Z.z, (e.clientY - r.top - Z.y) / Z.z]; };
 const clampI = ([x, y]) => [Math.min(Math.max(x, 0), Z.w), Math.min(Math.max(y, 0), Z.h)];
 
-// zoom and pan
 const Z = { z: 1, x: 0, y: 0, min: 1, w: 0, h: 0 };
-// both panes (prediction left, label right) share one zoom and pan, so the same plate sits at the same place
 const applyZ = () => {
   for (const id of ['pan', 'pan2']) $(id).style.transform = `translate(${Z.x}px, ${Z.y}px) scale(${Z.z})`;
   $('zout').disabled = Z.z <= Z.min * 1.01;
   const g = document.getElementById('lbl');
-  if (g) { g.style.fontSize = `${12.5 / Z.z}px`; g.style.strokeWidth = `${3.2 / Z.z}px`; g.classList.toggle('show', (+g.dataset.gap || 0) * Z.z >= 15); }     // only when neighbouring numbers cannot collide
+  if (g) { g.style.fontSize = `${12.5 / Z.z}px`; g.style.strokeWidth = `${3.2 / Z.z}px`; g.classList.toggle('show', (+g.dataset.gap || 0) * Z.z >= 15); }
 };
 function fit() {
   const st = $('stage').getBoundingClientRect();
@@ -465,7 +436,7 @@ function zoomAt(f, cx, cy) {
   const z = Math.min(Math.max(Z.z * f, Z.min), Z.min * 12);
   Z.x = cx - (cx - Z.x) * (z / Z.z); Z.y = cy - (cy - Z.y) * (z / Z.z); Z.z = z; applyZ();
 }
-function zoomTo(px, py, k = 5) {     // centre a view-pixel point at k times the fitted zoom
+function zoomTo(px, py, k = 5) {
   const st = $('stage').getBoundingClientRect();
   Z.z = Z.min * k; Z.x = st.width / 2 - px * Z.z; Z.y = st.height / 2 - py * Z.z; applyZ();
 }
@@ -500,15 +471,13 @@ $('zout').onclick = () => zoomAt(1 / 1.5, ...centre());
 $('zfit').onclick = fit;
 addEventListener('resize', () => { if (!$('pan').hidden) fit(); });
 
-// run
-let lastErr = '';      // the server's own words, so a language switch can translate them again
+let lastErr = '';
 $('run').onclick = async () => {
   const fd = new FormData();
   if (pick.sample) fd.append('sample', pick.sample);
   else { fd.append('file', pick.file); if (pick.box) fd.append('box', pick.box.map(Math.round).join(',')); }
   $('run').disabled = true; $('run').firstChild.textContent = T('Mendeteksi… ', 'Detecting… '); $('err').textContent = ''; lastErr = ''; $('scan').hidden = false;
   try {
-    // a server that was asleep loads the model first (tens of seconds); say so instead of looking stuck
     const slow = setTimeout(() => { $('err').style.color = 'var(--grey)'; $('err').textContent = T('Masih memproses. Kalau server baru dinyalakan, akses pertama bisa sampai sekitar 30 detik.', 'Still processing. If the server has just started, the first request can take about 30 seconds.'); lastErr = ''; }, 8000);
     let r;
     try {
@@ -525,11 +494,11 @@ $('run').onclick = async () => {
 };
 
 const f1 = (v) => v == null ? '–' : dec(v.toFixed(1));
-const LOW = .5, FAR = .3;          // confidence under 0.5 is drawn dashed; overhang off the image's median by over 30% is flagged
+const LOW = .5, FAR = .3;
 const V = (p) => [(p[0] - result.view.ox) * result.view.s, (p[1] - result.view.oy) * result.view.s];
 const radius = () => Math.max(4, result.view.h / 120);
 const circ = (p, cls, extra = '', k = 1) => { const [x, y] = V(p); return `<circle class="${cls}" ${extra} cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(radius() * k).toFixed(1)}"></circle>`; };
-let oh = null;    // {v: [[up, down]], med, flag: Set of cathode indices}
+let oh = null;
 
 function render(d, animate = true) {
   const gt = !!d.gt_anode, df = d.diff || { anode: { extra: [], missed: [] }, cathode: { extra: [], missed: [] } };
@@ -575,7 +544,6 @@ function render(d, animate = true) {
   if (animate) reveal(d); else { $('na').textContent = d.counts.anode; $('nc').textContent = d.counts.cathode; }
 }
 
-// one reveal per result: a sweep runs down each pane and every point appears as the sweep passes it
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 function reveal(d) {
   const H = $('stage').clientHeight, T = 900;
@@ -615,7 +583,6 @@ function overhang(d) {
   chart();
 }
 
-// a small dot plot: one column per cathode, filled dot = to the anode above, ring = to the anode below
 function chart(hj = -1) {
   if (!oh) return;
   const svg = $('ohchart'), W = svg.clientWidth || 360, H = svg.clientHeight || 112, L = 30, R = 8, TOP = 10, B = 20, n = oh.v.length;
@@ -638,12 +605,11 @@ function chart(hj = -1) {
 }
 addEventListener('resize', () => chart());
 
-// cathode j of the overhang table: light it and its two anodes, draw the two overhang lines, optionally zoom there
 function ohLight(j, on) {
   document.querySelectorAll('#toh tr.on').forEach((e) => e.classList.remove('on'));
   document.querySelectorAll('#vsvg .pt.on, #lbl text.on').forEach((e) => e.classList.remove('on'));
   $('ohl').innerHTML = '';
-  if ((!on || j == null) && cur >= 0 && oh) { on = true; j = cur; }      // fall back to the cathode being stepped through
+  if ((!on || j == null) && cur >= 0 && oh) { on = true; j = cur; }
   if (!on || j == null || !oh) { chart(); return; }
   j = +j;
   const c = result.cathode[j], a0 = result.anode[j], a1 = result.anode[j + 1];
@@ -655,7 +621,6 @@ function ohLight(j, on) {
   document.querySelector(`#lbl text[data-j="${j}"]`)?.classList.add('on');
   chart(j);
 }
-// zoom so the cathode and both of its anodes fill most of the pane
 const ohGo = (j) => {
   if ($('poh').hidden) document.querySelector('.ptabs button[data-pane="poh"]').click();
   ohLight(j, true); j = +j;
@@ -663,7 +628,7 @@ const ohGo = (j) => {
   const st = $('stage').getBoundingClientRect(), pad = 4 * radius(), right = $('lbl')?.dataset.right !== '0';
   let lo = Math.min(...xs) - pad, hi = Math.max(...xs) + pad, k = 1;
   const h = Math.max(...ys) - Math.min(...ys) + 2 * pad;
-  for (let it = 0; it < 3; it++) {      // leave about 80 screen px beside the cathode for its number and value
+  for (let it = 0; it < 3; it++) {
     const room = 80 / (Z.min * k), a = right ? lo : lo - room, b = right ? hi + room : hi;
     k = Math.min(Math.max(Math.min(st.width / (b - a), st.height / h) * .9 / Z.min, 1), 12);
     if (it === 2) zoomTo((a + b) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, k);
@@ -682,7 +647,6 @@ $('ohchart').addEventListener('pointerleave', () => ohLight(null, false));
 $('ohchart').addEventListener('click', (e) => { const j = e.target.dataset?.j; if (j != null) ohGo(j); });
 document.addEventListener('click', (e) => { const b = e.target.closest('.linkbtn[data-j]'); if (b) ohGo(b.dataset.j); });
 
-// cathode numbers (and the smaller of its two overhangs) beside each cathode, on the side away from the anodes
 function labels(d) {
   const old = document.getElementById('lbl'); if (old) old.remove();
   if (!d.cathode.length) return;
@@ -690,7 +654,7 @@ function labels(d) {
   const right = !d.anode.length || med(d.anode) < med(d.cathode), off = radius() * 1.9;
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'lbl'; g.setAttribute('class', 'lbl');
   const ys = d.cathode.map((c) => V(c)[1]).sort((a, b) => a - b), gaps = ys.slice(1).map((y, i) => y - ys[i]).sort((a, b) => a - b);
-  g.dataset.gap = gaps.length ? gaps[Math.floor(gaps.length * .2)] : 99;      // a low percentile: the tightest common spacing
+  g.dataset.gap = gaps.length ? gaps[Math.floor(gaps.length * .2)] : 99;
   g.dataset.right = right ? '1' : '0';
   g.innerHTML = d.cathode.map((c, j) => {
     const [x, y] = V(c), v = oh ? Math.min(...oh.v[j]) : null, hot = oh && oh.flag.has(j);
@@ -699,7 +663,6 @@ function labels(d) {
   $('vsvg').append(g);
 }
 
-// stepping: ‹ › walk the cathodes in order; "Periksa" jumps between flagged cathodes; "Beda label" between label differences
 let cur = -1, flagAt = -1, diffAt = -1, diffs = [];
 function steps(d) {
   cur = flagAt = diffAt = -1;
@@ -747,7 +710,6 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); $('sprev').click(); }
 });
 
-// model details: what produced this result
 function model(d) {
   const m = info?.model; if (!m) return;
   const pp = m.postproc, n2 = (v) => dec(String(v));
@@ -760,7 +722,6 @@ function model(d) {
   $('mdldl').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
 
-// a point and its endpoint row light up together
 function light(i, on) {
   if (i === '' || i == null) return;
   document.querySelectorAll(`.pt[data-i="${i}"], #tep tr[data-i="${i}"]`).forEach((e) => e.classList.toggle('on', on));
@@ -768,13 +729,11 @@ function light(i, on) {
 $('vsvg').addEventListener('pointerover', (e) => {
   if (e.target.dataset.i === undefined) return;
   light(e.target.dataset.i, true);
-  // bring the row into view inside its own scroll box only (scrollIntoView would move the whole page under the cursor)
   const tr = document.querySelector(`#tep tr[data-i="${e.target.dataset.i}"]`), box = tr?.closest('.tbl');
   if (tr && box) { const top = tr.offsetTop - box.clientHeight / 2; box.scrollTo({ top, behavior: 'smooth' }); }
 });
 $('vsvg').addEventListener('pointerout', (e) => { light(e.target.dataset.i, false); $('tip').hidden = true; });
 
-// tooltip on a prediction point: class, coordinates, confidence, and whether the label disagrees
 $('vsvg').addEventListener('pointermove', (e) => {
   const i = e.target.dataset?.i; if (i === undefined || i === '') { $('tip').hidden = true; return; }
   const r = rows[+i], st = $('stage').getBoundingClientRect(), tip = $('tip');
@@ -788,7 +747,6 @@ $('vsvg').addEventListener('pointermove', (e) => {
 $('tep').addEventListener('pointerover', (e) => { const tr = e.target.closest('tr'); if (tr) light(tr.dataset.i, true); });
 $('tep').addEventListener('pointerout', (e) => { const tr = e.target.closest('tr'); if (tr) light(tr.dataset.i, false); });
 
-// downloads
 function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
 const stem = () => result.name.replace(/\.[^.]+$/, '');
 $('dlcsv').onclick = () => {

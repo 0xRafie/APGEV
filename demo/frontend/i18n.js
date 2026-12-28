@@ -1,9 +1,3 @@
-// Two languages, Indonesian (default) and English, shared by every page (17 Nov guidance: a language switch next to
-// the theme switch). Load it in <head> without defer, so the page text is swapped before the first paint.
-//   Static text: the Indonesian stays in the HTML; the English sits in data-en (innerHTML) or data-en-<attr>
-//   (e.g. data-en-aria-label, data-en-content). Script text: T('Indonesian', 'English').
-//   Choice: ?lang=en|id in the URL wins, then localStorage 'bs-lang', then Indonesian.
-//   A switch fires the window event 'langchange' so pages re-render their script text.
 (function () {
   const KEY = 'bs-lang', q = new URLSearchParams(location.search).get('lang');
   let lang = q === 'en' || q === 'id' ? q : (localStorage.getItem(KEY) === 'en' ? 'en' : 'id');
@@ -12,8 +6,6 @@
 
   const T = (id, en) => (lang === 'en' ? en : id);
 
-  // Messages written by the detection server (web/app.py, code/pipeline.py) and the static sample files: the API
-  // answers in Indonesian, so the page translates the known ones and leaves anything else as it came.
   const SERVER = [
     [/^Kotak area tidak valid\.$/, 'Invalid area box.'],
     [/^Kotak area terlalu kecil\. Tarik kotak yang mencakup ujung plate\.$/, 'Area box too small. Draw a box that covers the plate tips.'],
@@ -59,15 +51,13 @@
   function set(next) {
     if (next === lang) return;
     lang = next; localStorage.setItem(KEY, lang); document.documentElement.lang = lang;
-    if (new URLSearchParams(location.search).has('lang')) {       // keep a shared ?lang= link in step with the switch
+    if (new URLSearchParams(location.search).has('lang')) {
       const u = new URL(location.href); u.searchParams.set('lang', lang); history.replaceState(history.state, '', u);
     }
     apply(); dispatchEvent(new CustomEvent('langchange', { detail: lang }));
   }
 
-  // the switch: <div class="lang" role="group"><button data-lang="id">ID</button><button data-lang="en">EN</button></div>
   document.addEventListener('click', (e) => { const b = e.target.closest('.lang button[data-lang]'); if (b) set(b.dataset.lang); });
-  // the head runs before the body exists: swap the text as soon as the DOM is parsed, before scripts at the end run
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => apply(), { once: true });
   else apply();
 

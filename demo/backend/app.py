@@ -2,8 +2,7 @@
 
     python demo/backend/app.py              ->  http://127.0.0.1:8000
 
-Inference, post-processing and overhang come from the apgev package (demo/backend/pipeline.py). To save RAM on a
-small server the model loads when needed (startup, a health ping, or a detection) and is released after
+The model loads when needed (startup, a health ping, or a detection) and is released after
 BS_IDLE_UNLOAD seconds without a detection (default 600; 0 keeps it loaded).
 Env: APGEV_WEIGHTS (checkpoint, default apgev_final.pt in the repository root), BS_ORIGINS (comma-separated origins
 allowed by CORS when the frontend is served elsewhere), BS_IDLE_UNLOAD, HOST, PORT."""
@@ -26,19 +25,19 @@ from apgev.data import crop_box, mask_to_coords
 
 DEMO = Path(__file__).resolve().parents[1]
 FRONTEND = DEMO / "frontend"
-MINI = DEMO / "samples"                 # 8 PBD5K images: 6 test frames and 2 tall training crops
+MINI = DEMO / "samples"
 WEIGHTS = Path(os.environ.get("APGEV_WEIGHTS", REPO / "apgev_final.pt"))
-ANODE, CATHODE = (217, 130, 74), (127, 182, 214)     # the landing page's anode copper and cathode blue
+ANODE, CATHODE = (217, 130, 74), (127, 182, 214)
 ALLOWED = {"PNG", "JPEG", "BMP"}
-MAX_BYTES = 15 * 1024 * 1024          # upload size limit
+MAX_BYTES = 15 * 1024 * 1024
 MAX_PIXELS = 25_000_000               # checked explicitly: PIL only raises above twice its own limit
-MAX_SIDE = 6000                       # PBD5K images and tall crops stay well under this
+MAX_SIDE = 6000
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
-VIEW_MAX_W = 3000                     # the page view of a crop never grows wider than this
-UPLOADS_PER_IP = (20, 600)            # at most 20 detections per client IP per 10 minutes
-MAX_WAITING = 3                       # requests allowed to queue behind the one being computed
+VIEW_MAX_W = 3000
+UPLOADS_PER_IP = (20, 600)
+MAX_WAITING = 3
 
-IDLE_UNLOAD = int(os.environ.get("BS_IDLE_UNLOAD", 600))   # seconds without a detection before the model is released
+IDLE_UNLOAD = int(os.environ.get("BS_IDLE_UNLOAD", 600))
 
 _pipe: Pipeline | None = None
 _last_use = 0.0
@@ -46,7 +45,6 @@ MODEL_INFO: dict = {}
 
 
 def _model() -> Pipeline:
-    """The loaded pipeline; loads it (about 0.4 GB, a few seconds on a small server) when it was released. Call under _busy."""
     global _pipe, _last_use, MODEL_INFO
     if _pipe is None:
         _pipe = Pipeline(WEIGHTS)
@@ -70,11 +68,11 @@ def _release():
     gc.collect()
     try:
         ctypes.CDLL("libc.so.6").malloc_trim(0)
-    except OSError:                            # not glibc (macOS): nothing to trim
+    except OSError:
         pass
 
 
-_model()                                       # load once at startup so broken weights fail the deploy, not a visitor
+_model()
 
 
 ORDER = {"regular": 0, "difficult": 1, "tough": 2}
@@ -90,8 +88,6 @@ def _samples():
                         gt=(np.load(f), np.load(T / "pos_location" / g / (n + ".npy")))))
     for f in sorted(glob.glob(str(MINI / "train_data/img_crop/*.png"))):
         n = Path(f).stem
-        # tall crops: over 70 plates at high resolution, which PBD5K defines as tough; the demo
-        # names only the difficulty, not the split
         if Image.open(f).height >= 1800:
             out.append(dict(id=n, group="Tough", label="Tough", img=f, mask=None,
                             gt=(mask_to_coords(MINI / "train_data/neg_point_mask_crop" / (n + ".png")),
@@ -100,14 +96,12 @@ def _samples():
 
 
 SAMPLES = _samples()
-app = FastAPI(title="APGEV", docs_url=None, redoc_url=None, openapi_url=None)   # no public API docs
+app = FastAPI(title="APGEV", docs_url=None, redoc_url=None, openapi_url=None)
 _origins = [o.strip() for o in os.environ.get("BS_ORIGINS", "").split(",") if o.strip()]
-if _origins:          # the frontend is served from another origin; locally everything is same-origin
+if _origins:
     app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
-# Abuse limits per client IP. Behind Cloudflare, CF-Connecting-IP holds the visitor's address; otherwise the
-# socket address is used.
 _hits = defaultdict(deque)
 _busy = asyncio.Semaphore(1)
 _waiting = 0
@@ -159,20 +153,18 @@ async def _size_guard(request: Request, call_next):
 
 @app.get("/api/health")
 async def health():
-    """Cheap ping. The landing and /app call it on open, so a released model starts loading before the first upload."""
     if _pipe is None and not _busy.locked():
         asyncio.create_task(_load_in_background())
     return {"ok": True}
 
 
 def _view(img, box):
-    """The crop plus a 12 px margin, upscaled to at least 700 px tall; returns it with the mapping from image pixels."""
     l, t, r, b = box
     m = 12
     view = img.convert("RGB").crop((max(l - m, 0), max(t - m, 0), min(r + m, img.width), min(b + m, img.height)))
     ox, oy = max(l - m, 0), max(t - m, 0)
     s = max(1.0, 700 / view.height) if view.height < 700 else 1.0
-    s = min(s, VIEW_MAX_W / view.width)          # a very wide, short crop must not blow up to hundreds of MB
+    s = min(s, VIEW_MAX_W / view.width)
     view = view.resize((round(view.width * s), round(view.height * s)), Image.LANCZOS)
     return view, ox, oy, s
 
@@ -183,7 +175,6 @@ def _png(im):
 
 
 def _draw(img, box, anode, cathode):
-    """The crop view with rings on the endpoints: copper for anodes, blue for cathodes (the downloadable PNG)."""
     view, ox, oy, s = _view(img, box)
     d = ImageDraw.Draw(view)
     k = max(4, round(view.height / 120))
@@ -195,12 +186,6 @@ def _draw(img, box, anode, cathode):
 
 
 def _diff(pred, gt):
-    """Display only, not an evaluation metric: which plates the prediction has too many or too few of.
-    Both lists are walked top to bottom (y order, as the evaluator pairs them) and aligned like two sequences: a pair
-    costs |dy| + 0.1 |dx|, leaving a point unpaired costs one label spacing of that class (median y gap). So a point
-    displaced by less than about two spacings stays paired (the side-by-side view shows the displacement), and a stray
-    or missing plate becomes unpaired. Returns unpaired predictions as indices into the y-sorted prediction list
-    ("berlebih") and unpaired label points as coordinates ("terlewat")."""
     pred, gt = np.asarray(pred, float).reshape(-1, 2), np.asarray(gt, float).reshape(-1, 2)
     gt = gt[np.argsort(gt[:, 1])]
     if not len(pred) or not len(gt):
@@ -209,7 +194,7 @@ def _diff(pred, gt):
     n, m = len(pred), len(gt)
     cost = np.abs(pred[:, None, 1] - gt[None, :, 1]) + .1 * np.abs(pred[:, None, 0] - gt[None, :, 0])
     dp = np.zeros((n + 1, m + 1)); dp[:, 0] = np.arange(n + 1) * gap; dp[0, :] = np.arange(m + 1) * gap
-    back = np.zeros((n + 1, m + 1), np.int8)                  # 0 pair, 1 skip a prediction, 2 skip a label point
+    back = np.zeros((n + 1, m + 1), np.int8)
     back[1:, 0], back[0, 1:] = 1, 2
     for i in range(1, n + 1):
         for j in range(1, m + 1):
@@ -224,7 +209,6 @@ def _diff(pred, gt):
 
 
 def _box(text, img):
-    """'l,t,r,b' from the page's drawn rectangle, clipped to the image; None means the whole image."""
     if not text:
         return None
     try:
@@ -287,7 +271,7 @@ async def predict(request: Request, file: UploadFile | None = File(None), sample
         if len(data) > MAX_BYTES:
             raise HTTPException(413, "Berkas lebih dari 15 MB. Unggah citra yang lebih kecil.")
         try:
-            img = Image.open(io.BytesIO(data))          # reads the header only; pixels are decoded by load()
+            img = Image.open(io.BytesIO(data))
             if img.width * img.height > MAX_PIXELS or max(img.size) > MAX_SIDE:
                 raise HTTPException(413, f"Citra terlalu besar ({img.width} × {img.height}). Batasnya {MAX_SIDE} piksel per sisi dan 25 juta piksel.")
             img.load()
@@ -304,13 +288,12 @@ async def predict(request: Request, file: UploadFile | None = File(None), sample
         raise HTTPException(400, "Pilih citra contoh atau unggah satu citra.")
     _waiting += 1
     try:
-        async with _busy:                      # one inference at a time; the CPU work runs off the event loop
+        async with _busy:
             res = await run_in_threadpool(_predict, img, box)
     finally:
         _waiting -= 1
     res.update(name=name, note=note, size=[img.width, img.height])
     res["annotated_png"] = _draw(img, res["box"], res["anode"], res["cathode"])
-    # the plain crop view and its mapping, so the page draws the endpoints itself (zoom, hover, table link)
     view, ox, oy, sc = _view(img, res["box"])
     res["view_png"], res["view"] = _png(view), {"ox": ox, "oy": oy, "s": sc, "w": view.width, "h": view.height}
     if gt is not None:

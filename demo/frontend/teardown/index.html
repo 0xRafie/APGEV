@@ -828,23 +828,18 @@ const ISO_CSS = `
 @media (prefers-reduced-motion:reduce){.iso-line[data-flow],.iso-dots circle[data-pulse]{animation:none}}
 `;
 
-// Model kebenaran gambar BatterySight: satu sel, tumpukan elektroda, sinar yang menyapu ujung pelat.
-// Pure: tidak ada DOM, dipakai build (Node) dan halaman (di-inline).
-
 const ANODES = 9;
-const CATHODES = ANODES - 1; // sel PBD5K selalu A = C + 1
+const CATHODES = ANODES - 1;
 
-// Fakta nyata untuk keterangan: satu crop latih PBD5K.
 const REAL_CROP = { anodes: 41, cathodes: 40 };
 
-const PLATE_T = 3.4; // tebal pelat (unit dunia)
-const SEP_T = 1.4; // tebal separator
-const ANODE = { y0: -22, y1: 22, top: 60 }; // anoda lebih panjang ...
-const CATHODE = { y0: -19, y1: 19, top: 53 }; // ... daripada katoda di sebelahnya (overhang)
+const PLATE_T = 3.4;
+const SEP_T = 1.4;
+const ANODE = { y0: -22, y1: 22, top: 60 };
+const CATHODE = { y0: -19, y1: 19, top: 53 };
 const SEP = { y0: -23.5, y1: 23.5, top: 56 };
-const STACK_Z = 10; // dasar tumpukan (di atas lantai casing)
+const STACK_Z = 10;
 
-// Urutan tumpukan: A S C S A ... A (anoda di kedua ujung).
 function stack() {
   const items = [];
   const count = ANODES + CATHODES;
@@ -862,10 +857,8 @@ function stack() {
   return { items, plates: items.filter((it) => it.kind !== "separator"), x0: -total / 2, x1: total / 2 };
 }
 
-// Lintasan gantry (pusat sinar) di sumbu x.
 const TRAVEL = [-62, 62];
 
-// Pelat yang sudah dilewati sinar: ujungnya ada di sisi kiri garis sinar.
 function found(beamX, plates = stack().plates) {
   let anodes = 0;
   let cathodes = 0;
@@ -906,7 +899,6 @@ const tourAt = (t) => {
   if (u < 2 * HOLD + SWEEP) return HI;
   return HI - (HI - LO) * ease((u - 2 * HOLD - SWEEP) / SWEEP);
 };
-// language from the embedding page: ?lang=id|en, and live switches by postMessage (web/static/i18n.js)
 const TEXT = {
   id: { title: "APGEV: inspeksi sinar-X satu sel", fig: "Gbr. 1", cornerTitle: "Inspeksi sinar-X satu sel baterai", hint: "Geser kursor untuk mengarahkan sinar", stage: "Meja inspeksi sinar-X: panah kiri dan kanan menggeser sinar satu pelat", svg: "Meja inspeksi sinar-X untuk satu sel baterai. Sel dijepit di atas panel detektor dengan casing terpotong sehingga tumpukan elektroda terlihat: 9 pelat anoda tembaga dan 8 pelat katoda aluminium berselang-seling dengan separator. Kepala tabung sinar-X pada gantry menyapu ujung pelat, dan setiap ujung yang dilewati sinar ditandai titik endpoint." },
   en: { title: "APGEV: X-ray inspection of one cell", fig: "Fig. 1", cornerTitle: "X-ray inspection of one battery cell", hint: "Move the cursor to steer the beam", stage: "X-ray inspection table: the left and right arrows move the beam by one plate", svg: "X-ray inspection table for one battery cell. The cell is clamped above the detector panel with its casing cut away so the electrode stack shows: 9 copper anode plates and 8 aluminium cathode plates alternating with separators. The X-ray tube head on the gantry sweeps across the plate tips, and every tip the beam passes is marked with an endpoint dot." },
@@ -979,7 +971,6 @@ stage.addEventListener("keydown", (event) => {
   steer(to);
 });
 draw();
-// theme from the embedding page: ?theme=dark|light, and live switches by postMessage
 const setTheme = (t) => { if (t === "dark" || t === "light") document.body.setAttribute("data-theme", t); };
 setTheme(new URLSearchParams(location.search).get("theme"));
 addEventListener("message", (e) => { if (e.data && e.data.batterysightTheme) setTheme(e.data.batterysightTheme); if (e.data && e.data.batterysightLang) setLang(e.data.batterysightLang); });

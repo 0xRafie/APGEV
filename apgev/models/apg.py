@@ -1,18 +1,14 @@
-"""Auxiliary Point Guidance (APG) loss, built from the APGCC article.
+"""Auxiliary Point Guidance (APG) loss, following the APGCC article
+(Chen et al., ECCV 2024, Sec. 4.1).
 
-The APGCC release ships the APG loss but not the generator of auxiliary points
-(the decoder branch raises NotImplemented). This module builds that part from
-Chen et al. (ECCV 2024, Sec. 4.1) with the article's settings: for every
-ground-truth point, k_pos = 2 positive points offset by U[-2, 2] px per axis and
-k_neg = 2 negative points offset by 2 to 8 px. Their features are read with IFI
-at those positions, and the shared heads predict class and offset. Positives
-target the class of their ground truth and a proposal on it; negatives target
-background and zero offset.
+For every ground-truth point: k_pos = 2 positive points offset by U[-2, 2] px per
+axis, which target its class and a proposal on it, and k_neg = 2 negative points
+offset by 2 to 8 px, which target background and zero offset.
 
 Three choices of ours: BatchNorm in the heads uses its running statistics for
 the auxiliary queries; negatives that fall inside the positive box of another
-ground-truth point of the same image are dropped, because plates sit closer than
-crowd heads; and the auxiliary offsets come from their own random generator.
+ground-truth point of the same image are dropped; and the auxiliary offsets come
+from their own random generator.
 """
 from __future__ import annotations
 
@@ -23,7 +19,6 @@ from .apgcc.modules import make_coord
 
 
 def _corners(res, coords, size, stride):
-    """ifi_feat(local=True) at arbitrary coords (B, Q, 2), normalised (y, x)."""
     bs, hh, ww = res.shape[0], res.shape[-2], res.shape[-1]
     h, w = size
     feat_coords = (make_coord((hh, ww), flatten=False).to(res.device)
@@ -47,7 +42,6 @@ def _corners(res, coords, size, stride):
 
 
 def _context(ifi, x, coords, size, level):
-    """The local branch of ifi_simfpn.forward at arbitrary coords, as released (last corner only)."""
     corners = _corners(x, coords, size, ifi.stride)
     total = torch.stack([a for _, _, a in corners]).sum(0)
     ctx = [torch.cat([getattr(ifi, f"pos{level}")(r) if ifi.ultra_pe else r, q], -1) for r, q, _ in corners]
@@ -57,7 +51,6 @@ def _context(ifi, x, coords, size, level):
 
 
 def _predict(dec, coords_px, img_hw):
-    """Class logits and offsets for points given in input pixels (Q, 2) as (x, y)."""
     feats, ht, wt = dec._apg_feat
     H, W = img_hw
     yx = torch.stack([coords_px[:, 1] / H * 2 - 1, coords_px[:, 0] / W * 2 - 1], -1).unsqueeze(0)
@@ -72,7 +65,7 @@ def _predict(dec, coords_px, img_hw):
         for m in bn:
             m.train()
     offset = offset * 100
-    k = offset.shape[1] // yx.shape[1]                       # reference points per query
+    k = offset.shape[1] // yx.shape[1]
     return logits[0], offset[0], coords_px.repeat_interleave(k, 0) + offset[0], k
 
 

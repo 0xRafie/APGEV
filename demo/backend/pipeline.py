@@ -27,7 +27,6 @@ CONFIG = REPO / "configs/apgev.yaml"
 
 
 def _confidence(pts, cand, cand_s):
-    """Display only: score of the nearest proposal within 0.35 pitch, None if the point was inserted."""
     if not len(pts):
         return []
     pitch = pitch_of(pts) or FALLBACK_PITCH
@@ -59,7 +58,7 @@ class Pipeline:
         crop = image.convert("RGB").crop(box)
         x, scale = to_input(crop, self.input_size)
         item = proposals(self.net, x[None], scale[None])[0]
-        a, c = decode(item, self.pp)                       # both sorted top to bottom
+        a, c = decode(item, self.pp)
         conf_a = _confidence(a, item["neg_p"], item["neg_s"])
         conf_c = _confidence(c, item["pos_p"], item["pos_s"])
         if len(a) == len(c) + 1 and len(c):

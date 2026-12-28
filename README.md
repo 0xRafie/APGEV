@@ -15,19 +15,6 @@ Repositori untuk Tugas Akhir Program Studi Sains Data, Institut Teknologi Sepulu
   <img src="assets/architecture.png" alt="Arsitektur APGEV" width="900">
 </p>
 
-1. **Input.** Sel baterai di-*crop* dari citra sinar-X, lalu di-*resize* ke 320 x 896 piksel. Ukuran ini
-   menjaga rasio sel PBD5K yang tinggi.
-2. **Arsitektur.** APGEV menggunakan APGCC dengan *encoder* VGG16-BN dan *decoder* IFI. *Output*-nya terdiri
-   atas tiga kelas (*background*, anoda, dan katoda), sedangkan APGCC hanya punya satu kelas. *Matching*
-   antara *point proposal* dan *ground truth* dilakukan per kelas. *Counting head* pada *feature map*
-   terakhir *encoder* memprediksi jumlah anoda dan katoda.
-3. **Training.** *Training* menggunakan *Auxiliary Point Guidance* (APG) dan dimulai dari *weights* APGCC
-   ShanghaiTech A.
-4. **Post-processing.** Tahap ini terdiri atas *confidence filtering*, *class-wise distance-NMS* dengan
-   radius relatif terhadap *plate pitch*, *hybrid decode*, *count gate* dari *counting head*, *minimal
-   decode*, dan dua koreksi akhir. Semua *threshold* dan radius dipilih hanya pada 450 citra *validation
-   set*. Kodenya ada di `apgev/postprocess.py`.
-
 ## Hasil
 
 APGEV dievaluasi pada 2.000 citra *test set* PBD5K dengan delapan metrik evaluasi PBD5K. Nilai rata-rata

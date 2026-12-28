@@ -1,4 +1,3 @@
-"""From images to endpoint coordinates and plate counts."""
 from __future__ import annotations
 
 import numpy as np

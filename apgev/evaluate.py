@@ -53,7 +53,7 @@ def main(argv=None):
             a, c = decode(item, pp)
             gt = t["point"].numpy() / t["scale"].numpy()
             lab = t["labels"].numpy()
-            W, H = t["full_size"].tolist()     # the metrics divide by the full frame area
+            W, H = t["full_size"].tolist()
             g = ds.group.get(t["name"])
             for k in ("all", g) if g else ("all",):
                 ev.setdefault(k, Evaluator()).update(a, c, gt[lab == ANODE], gt[lab == CATHODE], H, W)

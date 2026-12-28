@@ -1,6 +1,6 @@
 # Adapted from APGCC (https://github.com/AaronCIH/APGCC), MIT License, Copyright (c) 2024 apgcc.
 # See LICENSE in this folder. Only SetCriterion_Crowd is kept from APGCC.py; the auxiliary
-# loss lives in apgev/models/apg.py because the release does not include the generator.
+# loss lives in apgev/models/apg.py.
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -46,22 +46,18 @@ class SetCriterion_Crowd(nn.Module):
         targets dicts must contain the key "labels" containing a tensor of dim [nb_target_boxes]
         """
         assert 'pred_logits' in outputs
-        src_logits = outputs['pred_logits'] # size=[batch*patch, num_queries, 2] [p0, p1]
+        src_logits = outputs['pred_logits']
 
-        # make the gt array, only match idx set 1
-        idx = self._get_src_permutation_idx(indices) # batch_idx, src_idx
-        target_classes_o = torch.cat([t["labels"][J] for t, (_, J) in zip(targets, indices)]) # always 1 # size=[num_of_gt_point]
+        idx = self._get_src_permutation_idx(indices)
+        target_classes_o = torch.cat([t["labels"][J] for t, (_, J) in zip(targets, indices)])
         target_classes = torch.full(src_logits.shape[:2], 0,
                                     dtype=torch.int64, device=src_logits.device)
-        target_classes[idx] = target_classes_o  # size=[batch*patch, num_queries] 0/1
+        target_classes[idx] = target_classes_o
         loss_ce = F.cross_entropy(src_logits.transpose(1, 2), target_classes, self.empty_weight)
         losses = {'loss_ce': loss_ce}
         return losses
 
     def loss_points(self, outputs, targets, indices, num_points):
-        '''
-        only compare to matched pairs
-        '''
         assert 'pred_points' in outputs
         idx = self._get_src_permutation_idx(indices)
         src_points = outputs['pred_points'][idx]
@@ -72,18 +68,14 @@ class SetCriterion_Crowd(nn.Module):
         return losses
 
     def loss_auxiliary(self, outputs, targets, show):
-        # out: {"pred_logits", "pred_points", "offset"}
-        # aux_out: {"pos0":out, "pos1":out, "neg0":out, "neg1":out, ...}
         loss_aux_pos = 0.
         loss_aux_neg = 0.
         loss_aux = 0.
         for n_pos in range(self.aux_number[0]):
             src_outputs = outputs['pos%d'%n_pos]
-            # cls loss
-            pred_logits = src_outputs['pred_logits'] # size=[1, # of gt anchors, 2] [p0, p1]
-            target_classes = torch.ones(pred_logits.shape[:2], dtype=torch.int64, device=pred_logits.device) # [1, # of gt anchors], all sample is the head class
+            pred_logits = src_outputs['pred_logits']
+            target_classes = torch.ones(pred_logits.shape[:2], dtype=torch.int64, device=pred_logits.device)
             loss_ce_pos = F.cross_entropy(pred_logits.transpose(1, 2), target_classes)
-            # loc loss
             pred_points = src_outputs['pred_points'][0]
             target_points = torch.cat([t['point'] for t in targets], dim=0)
             target_points = target_points.repeat(1, int(pred_points.shape[0]/target_points.shape[0]))
@@ -95,11 +87,9 @@ class SetCriterion_Crowd(nn.Module):
 
         for n_neg in range(self.aux_number[1]):
             src_outputs = outputs['neg%d'%n_neg]
-            # cls loss
-            pred_logits = src_outputs['pred_logits'] # size=[1, # of gt anchors, 2] [p0, p1]
-            target_classes = torch.zeros(pred_logits.shape[:2], dtype=torch.int64, device=pred_logits.device) # [1, # of gt anchors], all sample is the head class
+            pred_logits = src_outputs['pred_logits']
+            target_classes = torch.zeros(pred_logits.shape[:2], dtype=torch.int64, device=pred_logits.device)
             loss_ce_neg = F.cross_entropy(pred_logits.transpose(1, 2), target_classes)
-            # loc loss
             pred_points = src_outputs['offset'][0]
             target_points = torch.zeros(pred_points.shape, dtype=torch.float, device=pred_logits.device)
             loss_loc_neg = F.mse_loss(pred_points, target_points, reduction='none')
@@ -117,13 +107,11 @@ class SetCriterion_Crowd(nn.Module):
         return losses
 
     def _get_src_permutation_idx(self, indices):
-        # permute predictions following indices
         batch_idx = torch.cat([torch.full_like(src, i) for i, (src, _) in enumerate(indices)])
         src_idx = torch.cat([src for (src, _) in indices])
         return batch_idx, src_idx
 
     def _get_tgt_permutation_idx(self, indices):
-        # permute targets following indices
         batch_idx = torch.cat([torch.full_like(tgt, i) for i, (_, tgt) in enumerate(indices)])
         tgt_idx = torch.cat([tgt for (_, tgt) in indices])
         return batch_idx, tgt_idx
@@ -136,7 +124,7 @@ class SetCriterion_Crowd(nn.Module):
                       The expected keys in each dict depends on the losses applied, see each loss' doc
         """
         output1 = {'pred_logits': outputs['pred_logits'], 'pred_points': outputs['pred_points'], 'offset': outputs['offset']} 
-        indices1 = self.matcher(output1, targets) # return (idx_of_pred, idx_of_gt). # pairs of indices # indices[batch] = (point_coords, gt_idx)
+        indices1 = self.matcher(output1, targets)
 
         num_points = sum(len(t["labels"]) for t in targets)
         num_points = torch.as_tensor([num_points], dtype=torch.float, device=next(iter(output1.values())).device)
@@ -155,6 +143,6 @@ class SetCriterion_Crowd(nn.Module):
                 losses.update(self.loss_auxiliary(out_auxs, targets, show))
             else:
                 raise KeyError('do you really want to compute {} loss?'.format(loss))
-        if show:                 # printing every step floods the training log
+        if show:
             print(losses)
         return losses

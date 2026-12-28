@@ -1,9 +1,3 @@
-// BatterySight scroll story, v6. Y up, metres.
-// car (studio) -> X-ray view with drivetrain and floor pack -> glide over the cells -> one cell lifted, lid off,
-// stack out, layer by layer, overhang close-up -> into an inline X-ray machine -> the can turns see-through (anodes
-// orange, cathodes blue) -> top-down onto the round field over the stack's end -> the real PBD5K radiograph grows out
-// of that field and BatterySight's predicted endpoints light up (22 anodes, 21 cathodes; equal to the labels).
-// Each step's text is a callout pinned to the scene (makeCallouts).
 import * as THREE from 'three';
 import { GLTFLoader } from '/static/vendor/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '/static/vendor/addons/libs/meshopt_decoder.module.js';
@@ -16,18 +10,15 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const std = (color, metalness, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
 
-// ---------- materials ----------
 const M = {
   tray: std('#4A5058', .75, .42), sill: std('#6B727A', .8, .35), cool: std('#9AA6B0', .85, .3),
   wrap: std('#2D5FA6', .15, .45), can: std('#C3CBD2', .9, .28), term: std('#B9C2CA', .95, .22),
   copper: std('#C8784A', .95, .25), vent: std('#202428', .3, .6), endplate: std('#30353B', .7, .4),
   strap: std('#8E979F', .9, .3), pcb: std('#1F5A3A', .2, .6), hv: std('#E8742A', .1, .5),
-  // electrodes: a metal foil with a coating on both faces, the coating stopping short of the foil edge
   graphite: std('#3A3D41', .15, .75), cathodeCoat: std('#1A1C1E', .2, .65),
   foilCu: std('#D08A5C', .95, .2), foilAl: std('#DCE2E7', .95, .18),
-  tabCu: std('#D08A5C', .95, .2), tabAl: std('#DCE2E7', .95, .18),     // tabs and lid parts: never tinted
+  tabCu: std('#D08A5C', .95, .2), tabAl: std('#DCE2E7', .95, .18),
   sep: std('#F4F6F7', 0, .9, { opacity: .5 }),
-  // machine
   panel: std('#C8CDD2', .45, .38), frame: std('#3A4047', .6, .4), trim: std('#24282D', .5, .45),
   glass: new THREE.MeshPhysicalMaterial({ color: '#9FB59A', metalness: 0, roughness: .04, opacity: .2, clearcoat: 1 }),
   lead: std('#5C6166', .5, .55), tube: std('#9AA2A9', .85, .28), tubeDark: std('#3B4046', .7, .35),
@@ -47,7 +38,6 @@ function ghostMaterial(color) {
       void main(){ float f = pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(uColor, clamp(f * .9 + .02, 0., 1.) * uOpacity); }`,
   });
 }
-// X-ray beam: a cone whose glow runs along its axis and shimmers
 function beamMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -63,7 +53,6 @@ function beamMaterial() {
   });
 }
 
-// ---------- battery pack: 5 x 6 modules of 12 prismatic cells (148 x 27 x 95 mm) ----------
 const CELL = { t: .027, w: .148, h: .095 }, PER = 12, ROWS = 5, COLS = 6;
 function buildPack() {
   const g = new THREE.Group();
@@ -95,7 +84,7 @@ function buildPack() {
       m4.makeTranslation(x, y + CELL.h / 2 + .008, mz + CELL.w * .3); terms.setMatrixAt(2 * k, m4);
       m4.makeTranslation(x, y + CELL.h / 2 + .008, mz - CELL.w * .3); terms.setMatrixAt(2 * k + 1, m4);
       m4.makeTranslation(x, y + CELL.h / 2 + .0045, mz); vents.setMatrixAt(k, m4);
-      if (i < PER - 1) {   // series busbars alternate sides
+      if (i < PER - 1) {
         const side = i % 2 === 0 ? 1 : -1;
         m4.makeTranslation(x + (CELL.t + .002) / 2, y + CELL.h / 2 + .0125, mz + side * CELL.w * .3); buses.setMatrixAt(b++, m4);
       }
@@ -112,7 +101,6 @@ function buildPack() {
   return { g, cells, caps, terms, vents, list, packL, packW };
 }
 
-// ---------- drivetrain parts that the X-ray view shows (front and rear drive units, inverter, charge port) ----------
 function buildDrivetrain(frontX, rearX) {
   const g = new THREE.Group();
   const unit = (x) => {
@@ -128,19 +116,18 @@ function buildDrivetrain(frontX, rearX) {
   return g;
 }
 
-// ---------- one cell: can, lid with terminals, tabs, and the electrode stack ----------
-const NA = 22, NC = 21;          // as in the PBD5K test frame shown at the end; one more anode than cathodes
+const NA = 22, NC = 21;
 function buildCell() {
   const g = new THREE.Group();
   const shellMats = [M.wrap.clone(), M.can.clone()];
   const [wrapMat, canMat] = shellMats;
   const wall = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wrapMat); o.position.set(x, y, z); g.add(o); return o; };
-  const T = .0012;   // can walls, open at the top
+  const T = .0012;
   const walls = [wall(T, CELL.h, CELL.w, -CELL.t / 2 + T / 2, 0, 0), wall(T, CELL.h, CELL.w, CELL.t / 2 - T / 2, 0, 0),
     wall(CELL.t, CELL.h, T, 0, 0, -CELL.w / 2 + T / 2), wall(CELL.t, CELL.h, T, 0, 0, CELL.w / 2 - T / 2), wall(CELL.t, T, CELL.w, 0, -CELL.h / 2 + T / 2, 0)];
   const lid = new THREE.Group(); lid.position.y = CELL.h / 2; g.add(lid);
   const cap = new THREE.Mesh(new THREE.BoxGeometry(CELL.t * .98, .004, CELL.w * .98), canMat); cap.position.y = .002; lid.add(cap);
-  const lidMats = [M.tabCu, M.term, M.trim, M.tabAl, M.vent].map(m => m.clone());     // own copies: they fade in the X-ray view
+  const lidMats = [M.tabCu, M.term, M.trim, M.tabAl, M.vent].map(m => m.clone());
   const [lCu, lTerm, lTrim, lAl, lVent] = lidMats;
   for (const s of [-1, 1]) {
     const t = new THREE.Mesh(new THREE.CylinderGeometry(.007, .007, .008, 24), s < 0 ? lCu : lTerm); t.position.set(0, .008, s * CELL.w * .3); lid.add(t);
@@ -148,15 +135,14 @@ function buildCell() {
     const conn = new THREE.Mesh(new THREE.BoxGeometry(.012, .002, .03), s < 0 ? lCu : lAl); conn.position.set(0, -.002, s * CELL.w * .3); lid.add(conn);
   }
   const vent = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .0012, 24), lVent); vent.position.y = .0045; lid.add(vent);
-  // the stack
   const stack = new THREE.Group(); g.add(stack);
   const N = NA + NC, sheets = [];
-  const AW = CELL.w * .9, AH = CELL.h * .84, CW = CELL.w * .86, CH = CELL.h * .8;   // anodes larger on every side: the overhang
+  const AW = CELL.w * .9, AH = CELL.h * .84, CW = CELL.w * .86, CH = CELL.h * .8;
   for (let i = 0; i < N; i++) {
     const anode = i % 2 === 0, w = anode ? AW : CW, h = anode ? AH : CH;
     const s = new THREE.Group();
     const foil = new THREE.Mesh(new THREE.BoxGeometry(.0001, h, w), anode ? M.foilCu : M.foilAl); s.add(foil);
-    for (const side of [-1, 1]) {   // coating on both faces, leaving a bare foil margin at the top
+    for (const side of [-1, 1]) {
       const coat = new THREE.Mesh(new THREE.BoxGeometry(.00013, h - .004, w - .002), anode ? M.graphite : M.cathodeCoat);
       coat.position.set(side * .000115, -.002, 0); s.add(coat);
     }
@@ -168,57 +154,46 @@ function buildCell() {
   return { g, walls, lid, wrapMat, canMat, lidMats, stack, sheets, N, AW, AH, CW, CH };
 }
 
-// ---------- inline X-ray inspection machine ----------
-// Shielded cabinet on a conveyor, lead curtains at both openings, X-ray tube with its HV cable and collimator at the
-// back, a round image intensifier at the front, signal tower, emergency stop, operator panel and monitor.
 function buildMachine(tex) {
   const g = new THREE.Group();
   const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
   const box = (w, h, d, m, x, y, z, p = g) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, p);
-  // base and feet
-  box(1.7, .36, .95, M.panel, 0, .24, 0); box(1.7, .02, .95, M.trim, 0, .43, 0);   // base, open above so the intensifier shows
+  box(1.7, .36, .95, M.panel, 0, .24, 0); box(1.7, .02, .95, M.trim, 0, .43, 0);
   for (const x of [-.78, .78]) for (const z of [-.42, .42]) add(new THREE.CylinderGeometry(.03, .04, .06, 16), M.trim, x, .03, z);
   for (const x of [-.83, .83]) box(.04, .3, .95, M.panel, x, .58, 0); box(1.7, .3, .03, M.panel, 0, .58, -.46);
-  for (const x of [-.4, .4]) { box(.5, .28, .01, M.panel, x, .24, .478); box(.06, .012, .006, M.trim, x + .18, .33, .485); }   // service doors + handles
-  // shielded upper housing with a frame and a lead-glass window
+  for (const x of [-.4, .4]) { box(.5, .28, .01, M.panel, x, .24, .478); box(.06, .012, .006, M.trim, x + .18, .33, .485); }
   box(1.7, .86, .04, M.panel, 0, 1.13, -.455); box(1.66, .3, .01, M.glass, 0, .58, .47);
   box(.04, .86, .95, M.panel, -.83, 1.13, 0); box(.04, .86, .95, M.panel, .83, 1.13, 0);
   box(1.7, .06, .95, M.panel, 0, 1.59, 0);
-  for (const [w, h, x, y] of [[1.692, .08, 0, .74], [1.692, .08, 0, 1.52], [.076, .86, -.808, 1.13], [.076, .86, .808, 1.13]]) box(w, h, .05, M.frame, x, y, .458);   // inset 4 mm: no shared faces with the panels
+  for (const [w, h, x, y] of [[1.692, .08, 0, .74], [1.692, .08, 0, 1.52], [.076, .86, -.808, 1.13], [.076, .86, .808, 1.13]]) box(w, h, .05, M.frame, x, y, .458);
   box(1.54, .7, .012, M.glass, 0, 1.13, .45);
   box(.14, .05, .008, M.warn, -.62, 1.52, .485);
   const tri = add(new THREE.CircleGeometry(.018, 3), M.trim, -.66, 1.52, .49); tri.rotation.z = Math.PI / 2;
-  // openings with lead curtains (strips) on both ends
   for (const sx of [-1, 1]) for (let i = 0; i < 8; i++) {
     const strip = box(.006, .16, .028, M.lead, sx * .86, .86, -.105 + i * .03); strip.rotation.z = sx * .03;
   }
-  // conveyor: belt, rollers, side guides, motor
   box(2.8, .018, .26, M.belt, 0, .775, 0);
   for (let x = -1.35; x <= 1.35; x += .075) { const r = add(new THREE.CylinderGeometry(.016, .016, .28, 16), M.roller, x, .76, 0); r.rotation.x = Math.PI / 2; }
   for (const z of [-.14, .14]) box(2.8, .05, .015, M.frame, 0, .79, z);
   add(new THREE.CylinderGeometry(.045, .045, .12, 24), M.tubeDark, 1.38, .7, .2).rotation.x = Math.PI / 2;
-  // X-ray tube above the belt, pointing down: oil-filled housing, bellows end cap, HV cable, collimator
   const tube = new THREE.Group(); tube.position.set(0, 1.36, 0); g.add(tube);
   add(new THREE.CylinderGeometry(.075, .075, .2, 40), M.tube, 0, 0, 0, tube).rotation.z = Math.PI / 2;
   for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(.068, .006, 8, 40), M.tubeDark, -.11 - i * .012, 0, 0, tube).rotation.y = Math.PI / 2;
   add(new THREE.CylinderGeometry(.06, .06, .02, 40), M.tubeDark, -.16, 0, 0, tube).rotation.z = Math.PI / 2;
-  add(new THREE.CylinderGeometry(.03, .035, .05, 32), M.tube, 0, -.095, 0, tube);            // port window
-  box(.07, .05, .07, M.tubeDark, 0, -.14, 0, tube);                                           // collimator
+  add(new THREE.CylinderGeometry(.03, .035, .05, 32), M.tube, 0, -.095, 0, tube);
+  box(.07, .05, .07, M.tubeDark, 0, -.14, 0, tube);
   box(.05, .012, .01, M.lead, 0, -.168, -.02, tube); box(.05, .012, .01, M.lead, 0, -.168, .02, tube);
   const hv = new THREE.CatmullRomCurve3([V(-.17, 1.36, 0), V(-.32, 1.42, -.05), V(-.5, 1.52, -.25), V(-.6, 1.6, -.38)]);
   g.add(new THREE.Mesh(new THREE.TubeGeometry(hv, 40, .016, 12), M.cable));
-  box(.5, .03, .03, M.frame, -.25, 1.47, 0);                                                   // tube mount
-  // image intensifier under the belt, facing up, with its camera below
+  box(.5, .03, .03, M.frame, -.25, 1.47, 0);
   const det = new THREE.Group(); det.position.set(0, .6, 0); g.add(det);
   add(new THREE.CylinderGeometry(.14, .14, .14, 48), M.tube, 0, 0, 0, det);
   add(new THREE.CylinderGeometry(.15, .15, .02, 48), M.tubeDark, 0, .075, 0, det);
   const faceMat = new THREE.MeshBasicMaterial({ color: '#0E1A22', transparent: true });
   const face = add(new THREE.CircleGeometry(.128, 48), faceMat, 0, .087, 0, det); face.rotation.x = -Math.PI / 2;
   add(new THREE.CylinderGeometry(.05, .05, .1, 24), M.tubeDark, 0, -.12, 0, det);
-  // beam cone from the focal spot down to the intensifier face
   const beamMat = beamMaterial();
   add(new THREE.ConeGeometry(.13, .48, 64, 8, true), beamMat, 0, .93, 0);
-  // signal tower, emergency stop, operator panel
   add(new THREE.CylinderGeometry(.008, .008, .2, 12), M.trim, .74, 1.72, -.35);
   const lamps = [M.red.clone(), M.amber.clone(), M.green.clone()];
   lamps.forEach((m, i) => { m.emissive = m.color.clone(); m.emissiveIntensity = 0; add(new THREE.CylinderGeometry(.03, .03, .045, 24), m, .74, 1.84 + i * .047, -.35); });
@@ -227,18 +202,14 @@ function buildMachine(tex) {
   const panel = new THREE.Group(); panel.position.set(-1.08, 1.0, .25); panel.rotation.y = .5; g.add(panel);
   box(.04, .5, .04, M.frame, 0, -.25, 0, panel); box(.32, .22, .04, M.frame, 0, .08, 0, panel);
   for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(.01, .01, .01, 16), i % 3 ? M.trim : M.green, -.1 + (i % 3) * .1, .02 + Math.floor(i / 3) * .06, .025, panel).rotation.x = Math.PI / 2;
-  // monitor on an arm
   box(.035, 1.0, .035, M.frame, 1.2, .95, .55); box(.3, .02, .3, M.frame, 1.2, .45, .55);
   const screen = new THREE.Group(); screen.position.set(1.2, 1.55, .6); screen.rotation.y = -.25; g.add(screen);
   box(.66, .46, .035, M.screenFrame, 0, 0, 0, screen);
   const disp = add(new THREE.PlaneGeometry(.62, .42), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 0, .019, screen);
-  // a lamp inside the cabinet
   const inner = new THREE.PointLight(0xdbe8ff, 1.2, 2.5); inner.position.set(0, 1.4, 0); g.add(inner);
   return { g, beamMat, lamps, faceMat, inner };
 }
 
-// Blueprint labels pinned to 3D points: a dot on the part, a hairline leader, a small caps label (as in Oryzo's
-// technical sections). The SVG for dots and leaders is shared per host.
 const SVGNS = 'http://www.w3.org/2000/svg';
 function makeTag(host, text, kind = '') {
   if (!host.__ann) {
@@ -253,14 +224,11 @@ function makeTag(host, text, kind = '') {
   host.appendChild(el); el.__g = g; el.__line = line; el.__dot = dot; return el;
 }
 
-// The story's text on Oryzo's grid: a short caps title on the left, the paragraph on the right, the object in the
-// middle. Each beat rises in line by line (CSS on .on). The <ol> in the page keeps the text for screen readers.
 const el = (tag, cls, parent) => { const e = document.createElement(tag); e.className = cls; parent.appendChild(e); return e; };
 function makeBeats(host, captions) {
   const layer = document.createElement('div'); layer.className = 'beats'; layer.setAttribute('aria-hidden', 'true'); host.appendChild(layer);
   return captions.map((li, i) => fillBeat(el('div', 'beat', layer), li, i, captions));
 }
-// (re)writes one beat from its caption; called again after a language switch (web/static/i18n.js)
 function fillBeat(beat, li, i, captions) {
   {
     beat.replaceChildren();
@@ -269,13 +237,12 @@ function fillBeat(beat, li, i, captions) {
     el('div', 'beat-n cap', left).textContent = `${String(i + 1).padStart(2, '0')} / ${String(captions.length).padStart(2, '0')}`;
     const t = el('div', 'beat-t', left);
     head.split(/\s+/).forEach((w, k) => { const o = el('span', 'w', t), x = el('span', '', o); x.textContent = w; x.style.setProperty('--d', `${.08 + k * .05}s`); t.append(' '); });
-    el('p', 'beat-b', li.hasAttribute('data-left') ? left : beat).textContent = body;     // data-left: the labels need the right side
+    el('p', 'beat-b', li.hasAttribute('data-left') ? left : beat).textContent = body;
     return beat;
   }
 }
 
-// Big type moments, behind the canvas, so the car, the cell and the photo pass in front of the letters
-function makeBig(host, parts, cls = '') {     // parts: the units that rise one after another (HTML allowed)
+function makeBig(host, parts, cls = '') {
   const el = document.createElement('div'); el.className = 'big ' + cls; el.setAttribute('aria-hidden', 'true');
   const words = parts.map((w) => { const o = document.createElement('span'); o.className = 'w'; const x = document.createElement('span'); x.innerHTML = w; o.appendChild(x); el.append(o, ' '); return x; });
   host.appendChild(el); return { el, words };
@@ -285,7 +252,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { onFallback(); return; }
   const fullres = new URLSearchParams(location.search).has('fullres');
-  // full Retina resolution (thin plates and edges stair-step when upscaled); drops to 1.5x if frames get slow
   let pr = fullres ? devicePixelRatio : Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -297,30 +263,26 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   scene.add(key);
   const rim = new THREE.DirectionalLight(0xbfd8ff, 1.4); rim.position.set(5, 3, -6); scene.add(rim);
   const fill = new THREE.DirectionalLight(0xffe6cc, .5); fill.position.set(2, 1.5, 6); scene.add(fill);
-  // studio floor that only catches the car's shadow
   const floorMat = new THREE.ShadowMaterial({ opacity: .45 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), floorMat); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
-  // ---- car ----
-  // The sedan: "Tesla 2018 Model 3" by Ameer Studio, CC BY 4.0 (Sketchfab, via Objaverse), badges and plate removed,
-  // turned and joined per material in Blender (web/tools/prep_car_glb.py). Paint, glass and metals are set here so
-  // they reflect the studio. The concept car with ?car=concept or when the sedan files are missing.
+  // The sedan: "Tesla 2018 Model 3" by Ameer Studio, CC BY 4.0 (Sketchfab, via Objaverse), badges and plate removed.
   const qs = new URLSearchParams(location.search);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const sedan = qs.get('car') !== 'concept' && (await fetch('/static/media/models/sedan.glb', { method: 'HEAD' }).then(r => r.ok, () => false));
   const gltf = await loader.loadAsync(sedan ? '/static/media/models/sedan.glb' : '/static/media/models/carconcept.glb');
   const meta = sedan ? await fetch('/static/media/models/sedan.json').then(r => r.json(), () => ({})) : {};
-  const car = gltf.scene; car.rotation.y = sedan ? (meta.yaw ?? 0) : Math.PI / 2;      // length along x, nose at +x
+  const car = gltf.scene; car.rotation.y = sedan ? (meta.yaw ?? 0) : Math.PI / 2;
   const ghosts = [], realMats = new Set(), meshes = [];
   car.traverse(o => { if (o.isMesh) meshes.push(o); });
-  const [paintHex, paintMetal, paintRough] = (qs.get('paint') || 'E9E7E2,.15,.3').split(',').map((v, i) => i ? +v : '#' + v.replace('#', ''));   // ?paint=hex,metalness,roughness for review
+  const [paintHex, paintMetal, paintRough] = (qs.get('paint') || 'E9E7E2,.15,.3').split(',').map((v, i) => i ? +v : '#' + v.replace('#', ''));
   const phys = (s, opt) => new THREE.MeshPhysicalMaterial({ map: s.map, color: s.color, emissive: s.emissive, emissiveMap: s.emissiveMap, side: THREE.DoubleSide, ...opt });
   const lacquer = { color: paintHex, metalness: paintMetal, roughness: paintRough, clearcoat: 1, clearcoatRoughness: .03 };
-  const KIND = [   // mesh name, material, strength of its X-ray ghost
+  const KIND = [
     [/^primary$/, s => phys(s, { ...lacquer, map: null }), 1],
     [/^primary_00[12]$/, s => phys(s, lacquer), 1],
-    [/^glass_/, s => phys(s, { map: null, color: '#0A0F14', roughness: .03, transparent: true, opacity: .62, depthWrite: false, envMapIntensity: .9, side: THREE.FrontSide }), 1],   // one side: the far window's inner face no longer mirrors the studio
-    [/^tembus_red/, s => phys(s, { roughness: .04, transparent: true, opacity: s.opacity, depthWrite: false }), 1],     // smoked lenses, front and rear
+    [/^glass_/, s => phys(s, { map: null, color: '#0A0F14', roughness: .03, transparent: true, opacity: .62, depthWrite: false, envMapIntensity: .9, side: THREE.FrontSide }), 1],
+    [/^tembus_red/, s => phys(s, { roughness: .04, transparent: true, opacity: s.opacity, depthWrite: false }), 1],
     [/_rear_light$|^breaklight|^revlight/, s => phys(s, { roughness: .2, emissive: '#FF2A2A', emissiveIntensity: .2 }), 1],
     [/_front_light$|^foglight/, s => phys(s, { color: '#E8EDF2', metalness: 1, roughness: .1, emissive: '#FFFFFF', emissiveIntensity: .1 }), 1],
     [/^indicator_/, s => phys(s, { map: null, color: '#FF9A2E', roughness: .2, emissive: '#FF7A00', emissiveIntensity: .25 }), 1],
@@ -329,10 +291,10 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     [/^wheels_6$/, s => phys(s, { metalness: .85, roughness: .28, clearcoat: .5 }), 1],
     [/^wheels_[23]$/, s => phys(s, { roughness: .88 }), 1],
     [/^(wheels_[014]|hub_|suspensi)/, s => phys(s, { metalness: .6, roughness: .42 }), 1],
-    [/^(Seat_Leather|Putih|movsteer_1_0_0)/, s => phys(s, { color: '#34363A', roughness: .55 }), .35],                                // dark leather
+    [/^(Seat_Leather|Putih|movsteer_1_0_0)/, s => phys(s, { color: '#34363A', roughness: .55 }), .35],
     [/^(belt|satin_red|Carpet|LCDs|texture_Buttons)/, s => phys(s, { roughness: .6 }), .35],
     [/^light_night/, null, 0],
-    [/./, s => phys(s, { roughness: .42, clearcoat: .4, clearcoatRoughness: .2 }), 1],     // black trim and the rest
+    [/./, s => phys(s, { roughness: .42, clearcoat: .4, clearcoatRoughness: .2 }), 1],
   ];
   for (const o of meshes) {
     if (sedan) {
@@ -346,7 +308,7 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
       if (/^PaletteMaterial00[67]$/.test(nm)) { o.material = o.material.clone(); o.material.map = null; o.material.color.set('#E6E9EC'); o.material.metalness = .6; o.material.roughness = .28; o.material.clearcoat = 1; o.material.clearcoatRoughness = .06; }
       if (nm === 'Brake') { o.material = o.material.clone(); o.material.color.set('#6E747A'); }
     }
-    o.material.transparent = true; o.castShadow = (o.userData.ghost ?? 1) === 1; realMats.add(o.material);     // the cabin casts no shadow
+    o.material.transparent = true; o.castShadow = (o.userData.ghost ?? 1) === 1; realMats.add(o.material);
     const gm = ghostMaterial('#BFE4FF'); gm.userData.k = o.userData.ghost ?? 1;
     const gh = new THREE.Mesh(o.geometry, gm); gh.renderOrder = 2; o.add(gh); ghosts.push(gm);
   }
@@ -360,7 +322,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   const L = carSize.x, W = carSize.z;
   const sx = car.scale.x, ax = axles.map(a => a * sx + car.position.x);
 
-  // ---- pack and drivetrain, seen in the X-ray view ----
   const P = buildPack(); scene.add(P.g);
   const packScale = Math.min((L * .46) / P.packL, (W * .58) / P.packW);
   P.g.scale.setScalar(packScale); P.g.position.set((ax[0] + ax[1]) / 2, .05, 0);
@@ -372,7 +333,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   const pickWorld = V(pick.x, pick.y, pick.z).multiplyScalar(packScale).add(P.g.position);
   const packTop = V(0, P.g.position.y + (.02 + CELL.h) * packScale, 0);
 
-  // ---- the cell and the machine ----
   const C = buildCell(); scene.add(C.g);
   const MACH = V(7, 0, 0);
   const screenCanvas = document.createElement('canvas'); screenCanvas.width = 1024; screenCanvas.height = 694;
@@ -380,8 +340,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   const machine = buildMachine(stex); machine.g.position.copy(MACH); scene.add(machine.g);
   const cellAtView = V(0, 2.1, 0), cellInMachine = MACH.clone().add(V(0, .785 + CELL.h / 2, 0)), cellOnBelt = MACH.clone().add(V(-1.25, .785 + CELL.h / 2, 0));
 
-  // the field the detector sees: a round field over the stack's end, where the anode ends pass the cathode ends
-  // (the beam is vertical, so the frame looks down on the plate edges; PBD5K frames are round, like this field)
   const RING = { r: .022, z: C.AW / 2 - .01, y: CELL.h / 2 + .007 };
   const ringMat = new THREE.MeshBasicMaterial({ color: '#BFE4FF', transparent: true, opacity: 0, depthTest: false, side: THREE.DoubleSide });
   const ringFill = ringMat.clone(), ringPulse = ringMat.clone();
@@ -389,12 +347,11 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   ringG.add(new THREE.Mesh(new THREE.RingGeometry(RING.r - .0004, RING.r, 160), ringMat));
   ringG.add(new THREE.Mesh(new THREE.CircleGeometry(RING.r, 96), ringFill));
   const pulse = new THREE.Mesh(new THREE.RingGeometry(RING.r - .0003, RING.r, 160), ringPulse); ringG.add(pulse);
-  for (let i = 0; i < 4; i++) {   // ticks on the field edge, as on an intensifier display
+  for (let i = 0; i < 4; i++) {
     const t = new THREE.Mesh(new THREE.PlaneGeometry(.0004, .004), ringMat); const a = i * Math.PI / 2;
     t.position.set(Math.cos(a) * (RING.r - .002), Math.sin(a) * (RING.r - .002), 0); t.rotation.z = a + Math.PI / 2; ringG.add(t);
   }
   ringG.children.forEach(o => { o.renderOrder = 10; });
-  // anodes orange and cathodes blue inside the machine, the colours of the result image
   const ANO = new THREE.Color('#D9824A'), CAT = new THREE.Color('#7FB6D6');
   const panelC0 = M.panel.color.clone(), DIM = new THREE.Color('#1B1F24');
   const tintMats = [[M.graphite, ANO], [M.foilCu, ANO], [M.cathodeCoat, CAT], [M.foilAl, CAT]].map(([m, c]) => ({ m, c, c0: m.color.clone() }));
@@ -403,9 +360,8 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     M.sep.opacity = M.sep.userData.base * (1 - .85 * k);
   }
 
-  // labels for the layer-by-layer stage
   const host = canvas.parentElement;
-  const T = window.T || ((id) => id);      // web/static/i18n.js: T('Indonesian', 'English')
+  const T = window.T || ((id) => id);
   const TAGS = () => ({
     anode: T('Anoda: grafit di atas foil tembaga', 'Anode: graphite on copper foil'), sep: T('Separator', 'Separator'),
     cathode: T('Katoda: lapisan aktif di atas foil aluminium', 'Cathode: active layer on aluminium foil'),
@@ -421,14 +377,13 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   const bigEnd = makeBig(host, BIG()[1], 'end');
   const rail = document.createElement('div'); rail.className = 'story-rail'; rail.setAttribute('aria-hidden', 'true'); rail.innerHTML = '<i></i>'; host.appendChild(rail);
   const hint = document.createElement('div'); hint.className = 'story-hint cap'; hint.textContent = T('Scroll untuk lanjut', 'Scroll to continue'); host.appendChild(hint);
-  addEventListener('langchange', () => {      // the page text is already swapped; rewrite what the scene copied from it
+  addEventListener('langchange', () => {
     const t = TAGS(); for (const k in tags) tags[k].textContent = t[k];
     beats.forEach((b, i) => fillBeat(b, captions[i], i, captions));
     const [w1, w2] = BIG(); w1.forEach((w, i) => { bigs[1].words[i].innerHTML = w; }); w2.forEach((w, i) => { bigEnd.words[i].innerHTML = w; });
     hint.textContent = T('Scroll untuk lanjut', 'Scroll to continue');
   });
   section.classList.add('live');
-  // the result photo: the real radiograph, grown out of the field ring, on top of a veil over the scene
   const veil = document.createElement('div'); veil.className = 'xr-veil'; host.appendChild(veil);
   const photo = document.createElement('div'); photo.className = 'xr-photo'; photo.setAttribute('aria-hidden', 'true');
   const photoCanvas = document.createElement('canvas'); photoCanvas.width = photoCanvas.height = 1000; photo.appendChild(photoCanvas); host.appendChild(photo);
@@ -436,7 +391,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   const ohLineMat = new THREE.LineBasicMaterial({ color: '#F5F5F5', transparent: true, opacity: 0, depthTest: false });
   const ohLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0)]), ohLineMat); ohLine.renderOrder = 9; C.g.add(ohLine);
 
-  // ---- monitor: noise, then the real radiograph builds line by line, then the endpoints ----
   const pts = [...data.anode.map(p => [...p, 1]), ...data.cathode.map(p => [...p, 0])].sort((a, b) => a[1] - b[1]);
   const noise = document.createElement('canvas'); noise.width = noise.height = 256;
   const nctx = noise.getContext('2d'), nimg = nctx.createImageData(256, 256);
@@ -444,16 +398,14 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     const w = screenCanvas.width, h = screenCanvas.height, s = h * .9, ox = (w - s) / 2, oy = (h - s) / 2, cx = w / 2, cy = h / 2;
     sctx.fillStyle = '#04070A'; sctx.fillRect(0, 0, w, h);
     sctx.save(); sctx.beginPath(); sctx.arc(cx, cy, s / 2, 0, Math.PI * 2); sctx.clip();
-    // intensifier glow before the image arrives
     const g = sctx.createRadialGradient(cx, cy, 0, cx, cy, s / 2); g.addColorStop(0, '#1C2A33'); g.addColorStop(1, '#070B0E');
     sctx.fillStyle = g; sctx.fillRect(ox, oy, s, s);
-    if (build > 0) {   // the image fills in from the top, as the detector reads out
+    if (build > 0) {
       const yEnd = oy + s * build;
       sctx.save(); sctx.beginPath(); sctx.rect(ox, oy, s, yEnd - oy); sctx.clip();
       sctx.globalAlpha = .35 + .65 * Math.min(1, build * 1.4); sctx.drawImage(image, ox, oy, s, s); sctx.restore();
       if (build < 1) { sctx.fillStyle = 'rgba(159,211,255,.55)'; sctx.fillRect(ox, yEnd - 2, s, 3); }
     }
-    // quantum noise, fading as the exposure integrates
     const amt = (1 - build) * .55 + .08;
     for (let i = 0; i < nimg.data.length; i += 4) { const v = Math.random() * 255; nimg.data[i] = nimg.data[i + 1] = nimg.data[i + 2] = v; nimg.data[i + 3] = 255 * amt * Math.random(); }
     nctx.putImageData(nimg, 0, 0); sctx.globalAlpha = 1; sctx.drawImage(noise, ox, oy, s, s);
@@ -467,7 +419,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
       sctx.fillStyle = an ? '#D9824A' : '#7FB6D6'; sctx.beginPath(); sctx.arc(px, py, 4, 0, Math.PI * 2); sctx.fill();
     }
     sctx.restore();
-    // overlay text, as on an inspection station
     sctx.font = '600 22px "Barlow Semi Condensed", sans-serif'; sctx.fillStyle = '#9FB0BC';
     sctx.fillText('APGEV', 24, 38); sctx.fillText(build >= 1 ? T('CITRA LENGKAP', 'IMAGE COMPLETE') : build > 0 ? T('MEMBACA DETEKTOR', 'READING DETECTOR') : T('MENUNGGU SINAR', 'WAITING FOR BEAM'), 24, 66);
     sctx.fillStyle = '#D9824A'; sctx.fillText(`${T('ANODA', 'ANODES')} ${a}`, 24, h - 58); sctx.fillStyle = '#7FB6D6'; sctx.fillText(`${T('KATODA', 'CATHODES')} ${c}`, 24, h - 28);
@@ -475,7 +426,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     return [a, c];
   }
 
-  // the same frame, full size: intensifier glow, readout from the top with noise, then the endpoints
   function drawPhoto(build, mark) {
     const S = 1000;
     const g = pctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); g.addColorStop(0, '#1C2A33'); g.addColorStop(1, '#070B0E');
@@ -485,7 +435,7 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
       pctx.globalAlpha = .35 + .65 * Math.min(1, build * 1.4); pctx.drawImage(image, 0, 0, S, S); pctx.restore();
       if (build < 1) { pctx.fillStyle = 'rgba(159,211,255,.6)'; pctx.fillRect(0, S * build - 3, S, 5); }
     }
-    pctx.globalAlpha = 1; pctx.drawImage(noise, 0, 0, S, S);      // drawScreen refreshed it this frame
+    pctx.globalAlpha = 1; pctx.drawImage(noise, 0, 0, S, S);
     const lit = Math.round(mark * pts.length);
     for (let i = 0; i < lit; i++) {
       const [x, y, an] = pts[i];
@@ -503,10 +453,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
   }
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-  // ---------- timeline: p, camera, target, fov ----------
-  // The v4 steps up to the beam switching on keep their timing, scaled by K into [0, .62] (the section grew from
-  // 1150vh to 1450vh, so they scroll at the same speed). Then: the close-up through the can (.62-.70), the field the
-  // detector sees (.70-.78), and the result photo (.78-1).
   const K = .785, sp = (p, a, b) => span(p, a * K, b * K);
   const cv = cellAtView, cin = cellInMachine;
   const endFace = cin.clone().add(V(0, .026, CELL.w / 2));
@@ -517,18 +463,18 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     [0.14, V(-2.7, 2.7, 4.3), V(.1, .25, 0), 30],
     [0.20, packTop.clone().add(V(-1.0, .32, .55)), packTop.clone().add(V(.1, -.02, -.05)), 40],
     [0.26, packTop.clone().add(V(.35, .3, .5)), packTop.clone().add(V(.2, -.02, -.05)), 40],
-    [0.32, cv.clone().add(V(-.12, .16, .62)), cv.clone().add(V(0, .02, 0)), 30],                 // closed cell
-    [0.40, cv.clone().add(V(-.1, .2, .62)), cv.clone().add(V(0, .06, 0)), 30],                   // lid off, stack rises
-    [0.50, cv.clone().add(V(.03, .19, .6)), cv.clone().add(V(0, .1, 0)), 30],                    // layers spread (43 sheets)
+    [0.32, cv.clone().add(V(-.12, .16, .62)), cv.clone().add(V(0, .02, 0)), 30],
+    [0.40, cv.clone().add(V(-.1, .2, .62)), cv.clone().add(V(0, .06, 0)), 30],
+    [0.50, cv.clone().add(V(.03, .19, .6)), cv.clone().add(V(0, .1, 0)), 30],
     [0.54, cv.clone().add(V(.03, .19, .6)), cv.clone().add(V(0, .1, 0)), 30],
-    [0.64, cv.clone().add(V(.03, .19, .6)), cv.clone().add(V(0, .1, 0)), 30],                    // (overridden by the corner close-up)
+    [0.64, cv.clone().add(V(.03, .19, .6)), cv.clone().add(V(0, .1, 0)), 30],
     [0.68, MACH.clone().add(V(-2.6, 1.6, 3.1)), MACH.clone().add(V(-.5, .9, 0)), 34],
     [0.76, MACH.clone().add(V(-.15, 1.1, 1.75)), MACH.clone().add(V(0, .95, 0)), 32],
   ].map(([q, c, t, f]) => [q * K, c, t, f]).concat([
-    [.62, MACH.clone().add(V(-.08, 1.0, .9)), cin.clone(), 30],                                  // through the lead glass
-    [.665, endFace.clone().add(V(.002, .016, .085)), endFace.clone(), 30],                        // edge-on at the stack's end, can see-through
+    [.62, MACH.clone().add(V(-.08, 1.0, .9)), cin.clone(), 30],
+    [.665, endFace.clone().add(V(.002, .016, .085)), endFace.clone(), 30],
     [.70, endFace.clone().add(V(.002, .014, .078)), endFace.clone(), 30],
-    [.74, ringC.clone().add(V(0, .12, 0)), ringC.clone(), 30],                                    // straight down onto the field
+    [.74, ringC.clone().add(V(0, .12, 0)), ringC.clone(), 30],
     [1.0, ringC.clone().add(V(0, .115, 0)), ringC.clone(), 30],
   ]);
   function camAt(p) {
@@ -556,22 +502,21 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     el.style.transform = `translate(${x + dx}px, ${y + dy}px)`; el.style.opacity = a; el.__g.style.opacity = a;
     if (a <= 0) return;
     if (!el.__w) el.__w = el.offsetWidth;
-    const lx = dx >= 0 ? x + dx - 4 : x + dx + el.__w + 4, ly = y + dy + 7;     // the label's near edge, mid-height
+    const lx = dx >= 0 ? x + dx - 4 : x + dx + el.__w + 4, ly = y + dy + 7;
     el.__dot.setAttribute('cx', x); el.__dot.setAttribute('cy', y);
     const ex = lx - Math.sign(dx || 1) * Math.min(18, Math.abs(lx - x) * .3);
     el.__line.setAttribute('points', `${x},${y} ${ex},${ly} ${lx},${ly}`);
   }
 
-  // big type: words rise with the scroll, hold, then fade (scroll-linked, as Oryzo's statements)
   function bigType(b, k, out) {
     b.el.style.opacity = 1 - out;
     b.words.forEach((w, i) => { const t = ease(clamp(k * 1.6 - i * .3)); w.style.transform = `translate3d(0, ${(1 - t) * 108}%, 0)`; });
   }
   function showStep(stage) { beats.forEach((b, i) => b.classList.toggle('on', i === stage)); }
-  function layoutPhoto(k, c0, r0) {   // k: 0 = the field ring on screen, 1 = the photo at full size
+  function layoutPhoto(k, c0, r0) {
     const Wd = host.clientWidth, Hd = host.clientHeight, phone = Wd / Hd < .8;
     const R = phone ? Wd * .44 : Math.min(Hd * .38, Wd * .22);
-    const c1 = phone ? [Wd / 2, Hd * .34] : [Wd * .5, Hd * .5];      // centred: the grid text sits on both sides
+    const c1 = phone ? [Wd / 2, Hd * .34] : [Wd * .5, Hd * .5];
     const cx = lerp(c0[0], c1[0], k), cy = lerp(c0[1], c1[1], k), r = Math.max(4, lerp(r0, R, k));
     photo.style.transform = `translate(${cx - r}px, ${cy - r}px)`; photo.style.width = photo.style.height = `${2 * r}px`;
     return [cx, cy, r];
@@ -582,17 +527,16 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     const [cp, lt, fov] = camAt(p);
     const drift = (1 - sp(p, .05, .12)) * .5;
     cp.x += Math.sin(idle * .2) * drift; cp.z += Math.cos(idle * .2) * drift * .3;
-    if (camera.aspect < .8) { const k = lerp(1.6, 1, sp(p, .26, .32)); cp.sub(lt).multiplyScalar(k).add(lt); }   // phones: the whole car in frame
-    else { const k = lerp(1.28, 1, sp(p, .12, .16)); cp.sub(lt).multiplyScalar(k).add(lt); }                      // wide: room for the grid text
-    const topDown = span(p, .70, .74);                     // looking straight down: screen up = the stack direction (+x)
+    if (camera.aspect < .8) { const k = lerp(1.6, 1, sp(p, .26, .32)); cp.sub(lt).multiplyScalar(k).add(lt); }
+    else { const k = lerp(1.28, 1, sp(p, .12, .16)); cp.sub(lt).multiplyScalar(k).add(lt); }
+    const topDown = span(p, .70, .74);
     camera.up.set(topDown, 1 - topDown, 0).normalize();
-    if (camOverride) { cp.copy(camOverride); lt.copy(lookAt); camera.up.set(0, 1, 0); }     // ?cam=x,y,z&look=x,y,z for review shots
+    if (camOverride) { cp.copy(camOverride); lt.copy(lookAt); camera.up.set(0, 1, 0); }
     camera.position.copy(cp); camera.lookAt(lt);
-    const near = clamp(cp.distanceTo(lt) * .04, .002, .25);       // close-ups need mm, the car does not: keeps depth precise
+    const near = clamp(cp.distanceTo(lt) * .04, .002, .25);
     if (Math.abs(camera.near - near) > near * .1) { camera.near = near; camera.updateProjectionMatrix(); }
     const f = (camera.aspect < .8 ? 1.7 : 1) * fov; if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); }
 
-    // car, X-ray, drivetrain, pack
     const xray = sp(p, .06, .13), carOut = sp(p, .3, .34);
     setOpacity(realMats, (1 - xray) * (1 - carOut));
     ghosts.forEach(g => { g.uniforms.uOpacity.value = g.userData.k * xray * (1 - carOut) * (1 - .75 * sp(p, .16, .2)) * .9; g.visible = g.uniforms.uOpacity.value > .002; });
@@ -601,7 +545,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     const packOut = sp(p, .32, .36);
     setOpacity(packMats, xray * (1 - packOut)); P.g.visible = packOut < 1 && xray > .01;
 
-    // the cell: out of its row, lid off, stack up and spread, overhang close-up, closed again, onto the belt, into the machine
     const rise = sp(p, .26, .32), lidUp = sp(p, .35, .37) * (1 - sp(p, .645, .665)), lidAside = sp(p, .365, .395) * (1 - sp(p, .635, .655));
     const stackUp = sp(p, .395, .44) * (1 - sp(p, .61, .635));
     const spread = sp(p, .43, .5) * (1 - sp(p, .585, .61));
@@ -614,26 +557,22 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     C.g.quaternion.copy(qFlat).slerp(qShow, showRot);
     const sView = lerp(packScale, 1.35, sp(p, .28, .34));
     C.g.scale.setScalar(lerp(sView, 1.0, toBelt));
-    // the lid lifts clear, then slides off to the side, so the rising stack never passes through it
     C.lid.position.y = CELL.h / 2 + .03 * lidUp; C.lid.position.z = -.19 * lidAside; C.lid.rotation.x = .18 * lidAside;
-    // inside the machine the can and lid fade as on an X-ray, anodes turn orange and cathodes blue
     const xv = span(p, .62, .665);
     C.wrapMat.opacity = (1 - .8 * stackUp) * (1 - .9 * xv); C.canMat.opacity = 1 - .9 * xv;
     C.wrapMat.depthWrite = C.canMat.depthWrite = xv < .01;
     for (const m of C.lidMats) { m.opacity = 1 - .85 * xv; m.depthWrite = xv < .01; }
     tint(xv);
-    // dark theme: the cabinet goes dim for the close-up, as a darkened X-ray room, so the text and the plates read
     const dim = document.documentElement.dataset.theme === 'light' ? 0 : xv;
     M.panel.color.copy(panelC0).lerp(DIM, .82 * dim); machine.inner.intensity = 1.2 * (1 - .8 * dim);
     C.stack.position.y = .075 * stackUp;
-    const gap = lerp(.00055, .0027, spread);      // 43 plates in a 27 mm can; spread for the layer view
+    const gap = lerp(.00055, .0027, spread);
     for (const s of C.sheets) {
       const i = s.userData.sep !== undefined ? s.userData.sep + .5 : s.userData.i;
       s.position.x = (i - (C.N - 1) / 2) * gap;
     }
     C.stack.visible = stackUp > .01 || p > .6 * K;
 
-    // the overhang close-up moves the camera first; every label is projected with this frame's final camera
     const at = (sheetIdx, y, z) => { const s = C.sheets.find(o => o.userData.i === sheetIdx); return s ? s.localToWorld(V(0, y, z)) : V(0, 0, 0); };
     C.g.updateMatrixWorld(true);
     const aTop = at(C.N - 1, C.AH / 2, C.AW / 2), cTop = at(C.N - 2, C.CH / 2, C.CW / 2);
@@ -644,9 +583,7 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
       camera.position.lerp(mid.clone().add(V(.05, .05, .16)), close); camera.lookAt(lt.clone().lerp(mid, close));
     }
     camera.updateMatrixWorld(true);
-    // labels: one per layer type, gone before the close-up starts
     const labelOn = sp(p, .45, .48) * (1 - sp(p, .505, .525));
-    // anchors on the near end of the stack (the edge facing the camera), labels a short leader away
     placeTag(tags.anode, at(C.N - 1, C.AH * .3, C.AW / 2), labelOn, 70, -46);
     placeTag(tags.cathode, at(C.N - 2, C.CH * .05, C.CW / 2), labelOn, 70, 18);
     const sepObj = C.sheets.find(o => o.userData.sep === C.N - 3);
@@ -654,7 +591,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     placeTag(tags.tabs, at(C.N - 1, C.AH / 2 + .009, -CELL.w * .3), labelOn, -70, -44);
     const ohOn = sp(p, .55, .57) * (1 - sp(p, .62, .63));
 
-    // the machine close-up: which plate is which, then the field the detector sees and the plate ends inside it
     const pairOn = span(p, .655, .67) * (1 - span(p, .70, .71));
     placeTag(tags.an, at(C.N - 1, C.AH / 2 - .003, C.AW / 2), pairOn, 18, -34);
     placeTag(tags.ca, at(C.N - 2, C.CH / 2 - .012, C.CW / 2), pairOn, 18, 10);
@@ -667,15 +603,13 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     placeTag(tags.endC, cTop, endsOn, 16, 12);
     ohLine.geometry.setFromPoints([loc(aTop), loc(cTop)]); ohLineMat.opacity = Math.max(ohOn, endsOn);
 
-    // machine: lamps, beam, detector face glow, monitor
     const beamOn = sp(p, .76, .79) * (1 - span(p, .985, 1));
     machine.beamMat.uniforms.uOpacity.value = .55 * beamOn * (1 - .85 * xv); machine.beamMat.uniforms.uTime.value = idle;
     machine.lamps[0].emissiveIntensity = 2.5 * beamOn; machine.lamps[2].emissiveIntensity = 2.5 * (1 - beamOn) * sp(p, .66, .7);
     machine.faceMat.color.setRGB(.05 + .35 * beamOn, .1 + .45 * beamOn, .13 + .55 * beamOn);
 
-    // the result: the real radiograph grows out of the field ring, builds up, then the predicted endpoints light
-    const grow = span(p, .78, .83), build = span(p, .795, .87), mark = span(p, .875, .955);   // the image fills in while it grows
-    const [a, c] = drawScreen(Math.max(build, beamOn * .999 * span(p, .62, .78)), mark, idle);   // the machine's own monitor
+    const grow = span(p, .78, .83), build = span(p, .795, .87), mark = span(p, .875, .955);
+    const [a, c] = drawScreen(Math.max(build, beamOn * .999 * span(p, .62, .78)), mark, idle);
     photo.style.opacity = span(p, .78, .79); veil.style.opacity = .88 * grow;
     if (p > .775) {
       drawPhoto(build, mark);
@@ -683,12 +617,11 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
       layoutPhoto(grow, [rx, ry], Math.hypot(ex - rx, ey - ry));
     }
 
-    // steps on the grid, the big type moments, the progress rail
     const B = [.06, .16, .26, .43, .54, .64].map(x => x * K);
     let stage = B.findIndex(x => p < x);
     if (stage < 0) stage = p < .62 ? 6 : p < .70 ? 7 : p < .78 ? 8 : 9;
     const k0 = span(p, -.001, .012) * (1 - span(p, .016, .026)), k1 = span(p, .3, .33) * (1 - span(p, .37, .39));
-    const step = (stage === 9 && p > .95) || Math.max(k0, k1) > .15 ? -1 : stage;      // big type takes the stage alone
+    const step = (stage === 9 && p > .95) || Math.max(k0, k1) > .15 ? -1 : stage;
     if (step !== shown) { showStep(step); shown = step; }
     bigType(bigs[0], span(p, -.001, .012), span(p, .016, .026));
     bigType(bigs[1], span(p, .3, .33), span(p, .37, .39));
@@ -706,7 +639,6 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(canvas);
-  // progress: read in the render loop (after Lenis moved the page this frame), then damped so camera paths glide
   let target = 0, lastT = 0, slow = 0;
   function readScroll() {
     if (pinned !== null) { target = clamp(+pinned); return; }
@@ -722,13 +654,12 @@ export async function mountScene({ canvas, section, captions, readout, onFallbac
     const dt = Math.min(.1, (time - (lastT || time)) / 1000); lastT = time;
     progress = pinned !== null ? target : progress + (target - progress) * (1 - Math.exp(-dt * 7));
     if (Math.abs(target - progress) < 1e-5) progress = target;
-    renderer.shadowMap.autoUpdate = progress < .26;          // only the car and the pack cast shadows that show
+    renderer.shadowMap.autoUpdate = progress < .26;
     update(time); renderer.render(scene, camera);
     if (dt > 0) { slow = slow * .97 + (dt > .024 ? .03 : 0); if (slow > .35 && pr > 1.5) { pr = 1.5; renderer.setPixelRatio(pr); resize(); } }
     requestAnimationFrame(loop);
   }
   applyTheme(); resize();
-  // compile every shader now: otherwise each stage compiles its materials the first time it shows and the scroll hitches
   const hidden = [];
   scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     ms.forEach(m => { if (!m.visible) { hidden.push(m); m.visible = true; } }); });

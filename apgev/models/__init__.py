@@ -11,7 +11,7 @@ from .apgcc.matcher import HungarianMatcher_Crowd
 from .apg import APGLoss
 from .count_head import CountHead, count_loss
 
-ANODE, CATHODE = 1, 2      # class indices; 0 is background
+ANODE, CATHODE = 1, 2
 
 
 class APGEV(nn.Module):

@@ -68,7 +68,6 @@ def load_init(model, path, stage):
 
 
 def make_optimizer(model, lr, lr_backbone, weight_decay):
-    """Two groups as in APGCC: the encoder learns ten times slower."""
     enc = [p for n, p in model.named_parameters() if n.startswith("encoder.")]
     rest = [p for n, p in model.named_parameters() if not n.startswith("encoder.")]
     return torch.optim.AdamW([{"params": enc, "lr": lr_backbone}, {"params": rest, "lr": lr}],
@@ -88,7 +87,7 @@ def train_step(model, criterion, apg, x, targets, opt, loss_cfg, clip):
         raise RuntimeError("non-finite loss: " + ", ".join(f"{k}={float(v)}" for k, v in losses.items()))
     opt.zero_grad()
     loss.backward()
-    if clip > 0:   # as trained: the clip covers the APGCC part, not the counting head
+    if clip > 0:
         torch.nn.utils.clip_grad_norm_([p for n, p in model.named_parameters()
                                         if not n.startswith("count_head.")], clip)
     opt.step()

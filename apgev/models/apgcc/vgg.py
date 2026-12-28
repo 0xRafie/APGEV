@@ -23,9 +23,6 @@ model_urls = {
     'vgg19_bn': 'https://download.pytorch.org/models/vgg19_bn-c79401a0.pth',
 }
 
-# Path asli menunjuk ke mesin penulis APGCC (/mnt/191/c/...) sehingga gagal di
-# mesin mana pun selain punya mereka. Diganti URL resmi torchvision, diunduh dan
-# di-cache otomatis oleh torch.hub.
 model_urls = {
     'vgg16_bn': 'https://download.pytorch.org/models/vgg16_bn-6c64b313.pth',
     'vgg16': 'https://download.pytorch.org/models/vgg16-397923af.pth',
