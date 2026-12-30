@@ -107,7 +107,8 @@ apgev/infer.py            point proposal dan prediksi untuk batch atau satu citr
 apgev/train.py            training dua tahap
 apgev/evaluate.py         evaluasi pada test set
 notebooks/apgev.ipynb     pipeline lengkap, dari input sampai metrik
-notebooks/train.ipynb     training ulang dua tahap
+notebooks/train_stage1.ipynb  training ulang tahap 1
+notebooks/train_stage2.ipynb  training ulang tahap 2
 notebooks/eda.ipynb       analisis deskriptif PBD5K
 notebooks/tuning.ipynb    pemilihan konfigurasi pada validation set
 notebooks/evaluation.ipynb  evaluasi pada 2.000 citra test set
