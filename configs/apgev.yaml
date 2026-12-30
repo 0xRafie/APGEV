@@ -43,7 +43,7 @@ train:
     lr: 0.0001
     lr_backbone: 0.00001
     schedule: constant
-    seed: 20261027             # the released apgev_final.pt (v1.0.0) was trained with 20260927
+    seed: 20261027             
   stage2:
     epochs: 20
     stop_after: 14
